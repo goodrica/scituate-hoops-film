@@ -29,17 +29,27 @@ def annotate_frame(frame, det, events_this_frame, teams: dict[int, int]):
 
 
 def shot_chart(stats: dict, width_ft=94.0, height_ft=50.0, px_per_ft=12.0) -> np.ndarray:
+    """Court diagram with shot locations: green circle = make, red X = miss."""
     img = draw_court(width_ft, height_ft, px_per_ft)
     for sh in stats["shots"]:
-        if not sh["court_xy"]:
+        if not sh.get("court_xy"):
             continue
         x, y = sh["court_xy"]
         pt = (int(x * px_per_ft), int(y * px_per_ft))
         if sh["result"] == "make":
-            cv2.circle(img, pt, 8, (0, 180, 0), 2)
+            cv2.circle(img, pt, 10, (0, 160, 0), 3)
+            cv2.circle(img, pt, 4, (0, 200, 0), -1)
         elif sh["result"] == "miss":
-            cv2.line(img, (pt[0] - 6, pt[1] - 6), (pt[0] + 6, pt[1] + 6), (0, 0, 220), 2)
-            cv2.line(img, (pt[0] - 6, pt[1] + 6), (pt[0] + 6, pt[1] - 6), (0, 0, 220), 2)
+            cv2.line(img, (pt[0] - 8, pt[1] - 8), (pt[0] + 8, pt[1] + 8), (0, 0, 220), 3)
+            cv2.line(img, (pt[0] - 8, pt[1] + 8), (pt[0] + 8, pt[1] - 8), (0, 0, 220), 3)
+        else:  # attempt with unresolved outcome
+            cv2.circle(img, pt, 8, (60, 60, 60), 2)
+    # legend
+    lx, ly = 10, 14
+    cv2.circle(img, (lx + 6, ly), 6, (0, 160, 0), 2); cv2.putText(img, "make", (lx + 18, ly + 4), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (30,30,30), 1)
+    cv2.line(img, (lx + 66, ly - 5), (lx + 76, ly + 5), (0, 0, 220), 2); cv2.line(img, (lx + 66, ly + 5), (lx + 76, ly - 5), (0, 0, 220), 2)
+    cv2.putText(img, "miss", (lx + 82, ly + 4), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (30,30,30), 1)
+    cv2.circle(img, (lx + 126, ly), 6, (60, 60, 60), 2); cv2.putText(img, "attempt", (lx + 138, ly + 4), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (30,30,30), 1)
     return img
 
 

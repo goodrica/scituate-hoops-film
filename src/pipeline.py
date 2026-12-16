@@ -146,6 +146,14 @@ def run(video: str, config_path: str, seeds_path: str | None, stride_override: i
         vw.release()
 
     stats = compute_stats(all_events, cfg["court"]["three_pt_radius_ft"])
+    # approximate court position for shots when the court isn't calibrated:
+    # map the release pixel proportionally onto the court (marked as approx)
+    for sh in stats["shots"]:
+        if not sh.get("court_xy") and sh.get("px"):
+            fx, fy = sh["px"]
+            sh["court_xy"] = (fx / width * cfg["court"]["width_ft"],
+                             fy / height * cfg["court"]["height_ft"])
+            sh["approx"] = True
     if team_names:
         stats["teams"] = {team_names.get(str(t), str(t)): s for t, s in stats["teams"].items()}
         for sh in stats["shots"]:

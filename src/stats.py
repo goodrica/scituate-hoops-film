@@ -27,7 +27,8 @@ def compute_stats(events: list, three_pt_radius_ft: float = 23.75,
             if is_three:
                 s["3PA"] += 1
             shots.append({"frame": e.frame, "team": e.team, "player": e.player,
-                          "court_xy": e.court_xy, "result": "unknown", "is_three": is_three})
+                          "court_xy": e.court_xy, "px": getattr(e, "px", None),
+                          "result": "unknown", "is_three": is_three})
         elif e.type == "make":
             s["FGM"] += 1
             if shots:

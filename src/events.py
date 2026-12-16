@@ -21,6 +21,7 @@ class Event:
     team: int | None = None
     player: int | None = None
     court_xy: tuple[float, float] | None = None
+    px: tuple[float, float] | None = None  # raw release point in frame pixels
     detail: str = ""
 
 
@@ -160,10 +161,11 @@ class EventDetector:
             court_xy = mapper.to_court((x0, y0)) if mapper and mapper.H is not None else None
             if speed >= self.min_release_speed * 2 and dist_hoop < 600:
                 self._pending_shot = {"frame": frame_idx, "player": holder, "team": team,
-                                      "frames_airborne": 0, "court_xy": court_xy, "approached": False}
+                                      "frames_airborne": 0, "court_xy": court_xy, "px": (x0, y0),
+                                      "approached": False}
                 self._last_shot_team = team
                 new_events.append(Event("shot", frame_idx, team=team, player=holder, court_xy=court_xy,
-                                        detail=f"release speed {speed:.1f}px/f"))
+                                        px=(x0, y0), detail=f"release speed {speed:.1f}px/f"))
         else:
             self._pending_shot = None
 
