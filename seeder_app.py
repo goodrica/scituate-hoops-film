@@ -50,7 +50,12 @@ class SeedStore:
         self.height: int = 0
         self.points: list[dict] = []   # {label, x, y, note?, frame}
         self.areas: list[dict] = []    # {label, rect:[x1,y1,x2,y2], frame}
+        self.events: list[dict] = []    # {type, frame, team?, note?} human tags (steal, traveling, ...)
         self.team_names: dict = {}     # {"0": "Scituate", "1": "Cohasset"}
+
+    def add_event_tag(self, tag: str, frame: int, team: int | None = None, note: str = ""):
+        self.events.append({"type": tag, "frame": int(frame),
+                            "team": team, "note": note})
 
     def add_point(self, label: str, x: float, y: float, note: str = "", frame: int = 0):
         self.points.append({"label": label, "x": round(x, 1), "y": round(y, 1),
@@ -69,7 +74,15 @@ class SeedStore:
     def to_dict(self) -> dict:
         return {"video": self.video, "width": self.width, "height": self.height,
                 "team_names": self.team_names,
-                "points": self.points, "areas": self.areas}
+                "points": self.points, "areas": self.areas, "events": self.events}
+
+    def export_training_jsonl(self, path: str):
+        """One JSON object per line: ground-truth labels for future model training."""
+        with open(path, "w") as f:
+            for e in self.events:
+                f.write(json.dumps({"video": self.video, "frame": e["frame"],
+                                    "label": e["type"], "team": e.get("team"),
+                                    "note": e.get("note", ""), "source": "human"}) + "\n")
 
     def save(self, path: str):
         Path(path).write_text(json.dumps(self.to_dict(), indent=2))
@@ -84,6 +97,7 @@ class SeedStore:
         s.team_names = d.get("team_names", {})
         s.points = d.get("points", [])
         s.areas = d.get("areas", [])
+        s.events = d.get("events", [])
         for p in s.points:
             p.setdefault("frame", 0)
         for a in s.areas:
@@ -191,6 +205,18 @@ class SeederApp:
         ttk.Entry(names, textvariable=self.team0_var, width=12).pack(side=tk.LEFT)
         ttk.Entry(names, textvariable=self.team1_var, width=12).pack(side=tk.LEFT, padx=2)
         ttk.Button(side, text="Apply team names", command=self.apply_team_names).pack(fill=tk.X, padx=4, pady=2)
+        ttk.Separator(side).pack(fill=tk.X, padx=4, pady=4)
+        ttk.Label(side, text="Quick event tags (stamp at current frame):").pack(anchor=tk.W, padx=4)
+        ttk.Label(side, text="Tag team:").pack(anchor=tk.W, padx=4)
+        self.tag_team_var = tk.IntVar(value=0)
+        tr = ttk.Frame(side); tr.pack(fill=tk.X, padx=4)
+        ttk.Radiobutton(tr, text="Scituate", variable=self.tag_team_var, value=0).pack(side=tk.LEFT)
+        ttk.Radiobutton(tr, text="Cohasset", variable=self.tag_team_var, value=1).pack(side=tk.LEFT)
+        tags = ttk.Frame(side); tags.pack(fill=tk.X, padx=4, pady=2)
+        for i, t in enumerate(["steal", "traveling", "double_dribble", "foul", "made_shot", "missed_shot", "rebound", "assist"]):
+            ttk.Button(tags, text=t, width=10,
+                       command=lambda t=t: self.stamp_tag(t)).grid(row=i // 2, column=i % 2, padx=1, pady=1)
+        ttk.Button(side, text="Export training labels (JSONL)", command=self.export_training).pack(fill=tk.X, padx=4, pady=4)
         ttk.Button(side, text="Delete selected seed", command=self.delete_selected).pack(fill=tk.X, padx=4, pady=4)
         ttk.Separator(side).pack(fill=tk.X, padx=4)
         ttk.Label(side, text="Seeds:").pack(anchor=tk.W, padx=4)
@@ -203,6 +229,18 @@ class SeederApp:
     def apply_team_names(self):
         self.store.team_names = {"0": self.team0_var.get().strip() or "0",
                                  "1": self.team1_var.get().strip() or "1"}
+
+    def stamp_tag(self, tag: str):
+        self.store.add_event_tag(tag, self.frame_idx, team=self.tag_team_var.get())
+        self.refresh_list()
+
+    def export_training(self):
+        path = filedialog.asksaveasfilename(defaultextension=".jsonl",
+                                            initialfile="training_labels.jsonl",
+                                            filetypes=[("JSONL", "*.jsonl")])
+        if path:
+            self.store.export_training_jsonl(path)
+            messagebox.showinfo("Exported", f"{len(self.store.events)} labels -> {path}")
 
     # ---------- video ----------
     def open_video(self):
@@ -368,16 +406,22 @@ class SeederApp:
         for i, a in enumerate(self.store.areas):
             r = a["rect"]
             self.listbox.insert(tk.END, f"A{i} {a['label']} rect {r[0]:.0f},{r[1]:.0f}->{r[2]:.0f},{r[3]:.0f} f{a.get('frame', 0)}")
+        for i, e in enumerate(self.store.events):
+            self.listbox.insert(tk.END, f"E{i} TAG {e['type']} f{e['frame']} team={e.get('team')}")
 
     def delete_selected(self):
         sel = self.listbox.curselection()
         if not sel:
             return
         idx = sel[0]
-        if idx < len(self.store.points):
+        n_pts = len(self.store.points)
+        n_ar = len(self.store.areas)
+        if idx < n_pts:
             self.store.remove("point", idx)
+        elif idx < n_pts + n_ar:
+            self.store.remove("area", idx - n_pts)
         else:
-            self.store.remove("area", idx - len(self.store.points))
+            self.store.events.pop(idx - n_pts - n_ar)
         self.refresh_list()
         self.show_frame()
 

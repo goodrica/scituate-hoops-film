@@ -7,11 +7,33 @@ from collections import defaultdict
 from pathlib import Path
 
 
+TURNOVER_TAGS = {"steal", "traveling", "double_dribble"}
+
+
 def compute_stats(events: list, three_pt_radius_ft: float = 23.75,
-                  hoop_court_xy: tuple[float, float] = (19.0, 25.0)) -> dict:
+                  hoop_court_xy: tuple[float, float] = (5.25, 25.0),
+                  possessions: list | None = None) -> dict:
     teams = sorted({e.team for e in events if e.team is not None})
     stats = {t: {"FGM": 0, "FGA": 0, "3PM": 0, "3PA": 0, "off_rebounds": 0, "def_rebounds": 0,
-                 "turnovers": 0, "steals": 0} for t in teams}
+                 "turnovers": 0, "steals": 0, "possessions": 0, "empty_possessions": 0}
+             for t in teams}
+    tags: dict[str, int] = {}
+    for e in events:
+        if getattr(e, "detail", "") == "human":
+            tags[e.type] = tags.get(e.type, 0) + 1
+            if e.type in TURNOVER_TAGS and e.team is not None:
+                stats[e.team]["turnovers"] += 1
+                if e.type == "steal":
+                    stats[e.team]["steals"] += 1
+    if possessions:
+        for p in possessions:
+            t = p.get("team")
+            if t not in stats:
+                continue
+            stats[t]["possessions"] += 1
+            # had the ball, never shot, and the other team got it -> empty possession
+            if p.get("outcome") == "turnover" and not p.get("shot"):
+                stats[t]["empty_possessions"] += 1
     shots = []
     for e in events:
         if e.team is None:
@@ -52,7 +74,7 @@ def compute_stats(events: list, three_pt_radius_ft: float = 23.75,
         s["FG%"] = round(s["FGM"] / s["FGA"], 3) if s["FGA"] else None
         s["3P%"] = round(s["3PM"] / s["3PA"], 3) if s["3PA"] else None
         s["rebounds"] = s["off_rebounds"] + s["def_rebounds"]
-    return {"teams": stats, "shots": shots}
+    return {"teams": stats, "shots": shots, "tags": tags}
 
 
 def write_outputs(stats: dict, events: list, out_dir: str | Path):
@@ -66,10 +88,13 @@ def write_outputs(stats: dict, events: list, out_dir: str | Path):
     with open(out / "team_stats.csv", "w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["team", "FGM", "FGA", "FG%", "3PM", "3PA", "3P%", "off_reb", "def_reb",
-                    "rebounds", "turnovers", "steals"])
+                    "rebounds", "turnovers", "steals", "possessions", "empty_possessions"])
         for t, s in stats["teams"].items():
             w.writerow([t, s["FGM"], s["FGA"], s["FG%"], s["3PM"], s["3PA"], s["3P%"],
-                        s["off_rebounds"], s["def_rebounds"], s["rebounds"], s["turnovers"], s["steals"]])
+                        s["off_rebounds"], s["def_rebounds"], s["rebounds"], s["turnovers"], s["steals"],
+                        s["possessions"], s["empty_possessions"]])
+    with open(out / "tags.json", "w") as f:
+        json.dump(stats.get("tags", {}), f, indent=2)
     # CSV: shot list
     with open(out / "shots.csv", "w", newline="") as f:
         w = csv.writer(f)

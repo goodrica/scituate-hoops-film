@@ -47,6 +47,9 @@ class EventDetector:
         self._pending_shot: dict | None = None
         self._last_shot_team: int | None = None
         self._awaiting_rebound: bool = False
+        # possession ledger: each entry {team, start, end, shot, outcome}
+        self.possessions: list[dict] = []
+        self._cur_possession: dict | None = None
 
     def _ball_center(self, ball: dict | None) -> tuple[float, float] | None:
         if ball is None:
@@ -85,11 +88,19 @@ class EventDetector:
                             new_events.append(Event("turnover", frame_idx, team=self.possession.team,
                                                     player=self.possession.holder, detail="steal"))
                             new_events.append(Event("steal", frame_idx, team=teams.get(tid), player=tid))
+                            self._close_possession(frame_idx, "turnover")
                         else:
                             new_events.append(Event("pass", frame_idx, team=teams.get(tid), player=tid))
+                            self._close_possession(frame_idx, "pass")
+                    elif self._cur_possession is not None:
+                        # ball went loose and was re-secured: close the stale possession
+                        self._close_possession(frame_idx, "loose")
                     self.possession.holder = tid
                     self.possession.team = teams[tid]
                     self.possession.loose_frames = 0
+                    if self._cur_possession is None:
+                        self._cur_possession = {"team": teams[tid], "start": frame_idx, "end": None,
+                                                "shot": False, "outcome": None}
                     new_events.append(Event("possession", frame_idx, team=teams[tid], player=tid))
                 else:
                     self.possession.loose_frames = 0
@@ -166,9 +177,23 @@ class EventDetector:
                 self._last_shot_team = team
                 new_events.append(Event("shot", frame_idx, team=team, player=holder, court_xy=court_xy,
                                         px=(x0, y0), detail=f"release speed {speed:.1f}px/f"))
+                if self._cur_possession is not None and self._cur_possession["team"] == team:
+                    self._cur_possession["shot"] = True
         else:
             self._pending_shot = None
 
     def tick_airborne(self):
         if self._pending_shot is not None:
             self._pending_shot["frames_airborne"] += 1
+
+    def _close_possession(self, frame_idx: int, outcome: str):
+        if self._cur_possession is not None:
+            self._cur_possession["end"] = frame_idx
+            self._cur_possession["outcome"] = outcome
+            self.possessions.append(self._cur_possession)
+            self._cur_possession = None
+
+    def finalize(self):
+        """Call at end of video to close any open possession."""
+        if self._cur_possession is not None:
+            self._close_possession(self._cur_possession["start"], "end_of_clip")

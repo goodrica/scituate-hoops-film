@@ -89,6 +89,19 @@ video ──> YOLO (E-BARD) detects ball/hoop/players/refs each frame
       ──> stats + visualizations
 ```
 
+## Turnover / possession tracking & human event tags
+
+- Every possession is tracked in a ledger; a possession that ends with the other
+  team gaining the ball **without a shot** is counted as a turnover and an
+  `empty_possession` (the "had it, never shot, lost it" case). Stats include
+  `possessions` and `empty_possessions` per team in `team_stats.csv` / `stats.json`.
+- The seeder app has **quick event-tag buttons** (steal, traveling, double dribble,
+  foul, made/missed shot, rebound, assist) that stamp the current frame with a label
+  and team. Tags are merged into `events.json` (marked `human`), counted in
+  `stats.json` `tags` (steal/traveling/double-dribble also count as turnovers), and
+  can be exported as **training labels** via "Export training labels (JSONL)" —
+  one `{video, frame, label, team}` per line, ready for future model fine-tuning.
+
 ## Known limitations
 
 - Detection quality depends on the E-BARD model (trained on NBA broadcast

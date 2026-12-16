@@ -20,7 +20,7 @@ import yaml
 
 from .court import CourtMapper
 from .detection import Detector, load_seeds, player_torso_color
-from .events import EventDetector
+from .events import Event, EventDetector
 from .motion import CameraMotion
 from .stats import compute_stats, write_outputs
 from .teams import classify_teams
@@ -145,7 +145,15 @@ def run(video: str, config_path: str, seeds_path: str | None, stride_override: i
     if vw:
         vw.release()
 
-    stats = compute_stats(all_events, cfg["court"]["three_pt_radius_ft"])
+    # merge human-tagged events from the seeder (steal / traveling / double_dribble / ...)
+    fps_h = fps
+    for tag in seeds.get("events", []):
+        all_events.append(Event(tag.get("type", "tag"), int(tag.get("frame", 0)),
+                                team=tag.get("team"), detail="human",
+                                px=None))
+    ev.finalize()
+    stats = compute_stats(all_events, cfg["court"]["three_pt_radius_ft"],
+                          possessions=ev.possessions)
     # approximate court position for shots when the court isn't calibrated:
     # map the release pixel proportionally onto the court (marked as approx)
     for sh in stats["shots"]:

@@ -16,9 +16,12 @@ video — shot chart, shot %, rebounds, turnovers, heatmap.
 - [ ] Push this repo to GitHub and share with collaborator
 
 ## Next up
+- [x] Possession ledger + turnover tracking ("no-shot" possessions counted) — done 2026-12-14
+- [x] Quick event-tag buttons in seeder (steal/traveling/double dribble/...) + JSONL training-label export — done 2026-12-14
 - [ ] Seed 4+ court landmarks per clip -> real shot chart + heatmap
 - [ ] Filter glitch-speed false-positive shots (clip1 f989, clip2 f1191)
 - [ ] Jersey-number OCR (PARSeq) so stats attach to player numbers
+- [ ] Use exported human tags to fine-tune an event-classification model for future runs
 - [ ] Full-game support: frame stride locally, HF GPU sandbox for long videos, scene-cut handling
 - [ ] Web-based seeder (browser) on the Netlify site so collaborators can seed without Python
 
