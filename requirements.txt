@@ -1,0 +1,9 @@
+ultralytics>=8.3
+supervision==0.24.0
+opencv-python-headless>=4.8
+numpy
+pandas
+matplotlib
+pyyaml
+huggingface_hub
+torch>=2.0

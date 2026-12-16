@@ -1,0 +1,46 @@
+# Pipeline configuration for basketball game-film analysis
+
+model:
+  # E-BARD YOLOv8n weights (Hugging Face: GabrieleGiudici/E-BARD-detection-models, CC-BY-4.0)
+  weights: models/ebard/BODD_yolov8n_0001.pt
+  conf_threshold: 0.25
+  imgsz: 704
+
+tracking:
+  # ByteTrack settings (via supervision)
+  track_thresh: 0.4
+  match_thresh: 0.8
+  track_buffer: 30
+
+court:
+  # Court dimensions in feet (NBA). Change to 84x50 for high school.
+  width_ft: 94.0
+  height_ft: 50.0
+  # Distance from hoop center to the 3pt line (ft). ~22 for corners, 23.75 NBA.
+  three_pt_radius_ft: 23.75
+  rim_radius_ft: 0.75
+
+possession:
+  # Ball is "held" when its center is within this many pixels of a player's torso center
+  hold_distance_px: 60
+  # Max frames the ball may be unassigned before possession is considered loose
+  loose_buffer: 8
+
+events:
+  # Ball must be within this distance (px) of the hoop center to count as a shot attempt at that hoop
+  shot_distance_px: 70
+  # Minimum upward ball speed (px/frame) at release to count as a shot
+  min_release_speed: 4.0
+
+processing:
+  # Process every Nth frame for detection; tracking interpolates between. 1 = every frame.
+  frame_stride: 1
+  # Downscale factor for speed on long videos (1.0 = native)
+  scale: 1.0
+
+output:
+  dir: outputs
+  annotated_video: true
+  heatmap: true
+  shot_chart: true
+  csv: true

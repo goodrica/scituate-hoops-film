@@ -1,0 +1,393 @@
+"""Basketball film seeding tool (Windows GUI).
+
+Load a video, scrub/play, and click to mark:
+  point labels: ball, rim, referee, our player, their player, coach, court landmark
+  area labels (click-drag): bench area, ignore zone (e.g. the other basket)
+
+Saves everything to a JSON file per video. "Export pipeline seeds" writes the
+format that src/pipeline.py expects (ball / hoop / team_player / ref / calibration).
+
+Run:  python seeder_app.py     (or double-click run_seeder.bat)
+"""
+from __future__ import annotations
+
+import json
+import tkinter as tk
+from pathlib import Path
+from tkinter import filedialog, messagebox, ttk
+
+import cv2
+import numpy as np
+from PIL import Image, ImageTk
+
+# label -> (color BGR for cv2 drawing, is_area)
+LABELS = {
+    "ball":         ((0, 140, 255), False),
+    "rim":          ((0, 255, 0), False),
+    "referee":      ((255, 200, 0), False),
+    "our_player":   ((40, 40, 220), False),
+    "their_player": ((220, 120, 40), False),
+    "coach":        ((200, 0, 200), False),
+    "court_point":  ((255, 0, 255), False),
+    "bench":        ((0, 255, 255), True),
+    "ignore":       ((60, 60, 60), True),
+}
+
+COURT_LANDMARKS = [
+    "corner_tl", "corner_tr", "corner_bl", "corner_br",
+    "half_tl", "half_tr",
+    "key_tl", "key_tr", "key_bl", "key_br",
+    "ft_left", "ft_right",
+]
+
+
+class SeedStore:
+    """Holds all seed entries; GUI-independent so it can be unit-tested."""
+
+    def __init__(self):
+        self.video: str = ""
+        self.width: int = 0
+        self.height: int = 0
+        self.points: list[dict] = []   # {label, x, y, note?, frame}
+        self.areas: list[dict] = []    # {label, rect:[x1,y1,x2,y2], frame}
+        self.team_names: dict = {}     # {"0": "Scituate", "1": "Cohasset"}
+
+    def add_point(self, label: str, x: float, y: float, note: str = "", frame: int = 0):
+        self.points.append({"label": label, "x": round(x, 1), "y": round(y, 1),
+                            "note": note, "frame": int(frame)})
+
+    def add_area(self, label: str, rect: list[float], frame: int = 0):
+        x1, y1, x2, y2 = rect
+        self.areas.append({"label": label,
+                           "rect": [round(min(x1, x2), 1), round(min(y1, y2), 1),
+                                    round(max(x1, x2), 1), round(max(y1, y2), 1)],
+                           "frame": int(frame)})
+
+    def remove(self, kind: str, index: int):
+        (self.points if kind == "point" else self.areas).pop(index)
+
+    def to_dict(self) -> dict:
+        return {"video": self.video, "width": self.width, "height": self.height,
+                "team_names": self.team_names,
+                "points": self.points, "areas": self.areas}
+
+    def save(self, path: str):
+        Path(path).write_text(json.dumps(self.to_dict(), indent=2))
+
+    @classmethod
+    def load(cls, path: str) -> "SeedStore":
+        d = json.loads(Path(path).read_text())
+        s = cls()
+        s.video = d.get("video", "")
+        s.width = d.get("width", 0)
+        s.height = d.get("height", 0)
+        s.team_names = d.get("team_names", {})
+        s.points = d.get("points", [])
+        s.areas = d.get("areas", [])
+        for p in s.points:
+            p.setdefault("frame", 0)
+        for a in s.areas:
+            a.setdefault("frame", 0)
+        return s
+
+    def export_pipeline_seeds(self, path: str):
+        """Convert to the format src/pipeline.py load_seeds() expects."""
+        out: dict = {"calibration": {}}
+        for p in self.points:
+            x, y = p["x"], p["y"]
+            if p["label"] == "ball":
+                out["ball"] = [x - 15, y - 15, x + 15, y + 15]
+            elif p["label"] == "rim":
+                out.setdefault("hoop", [x - 25, y - 25, x + 25, y + 25])
+            elif p["label"] == "our_player":
+                out["team_player"] = [x - 20, y - 40, x + 20, y + 40]
+            elif p["label"] == "referee":
+                out["ref"] = [x - 20, y - 40, x + 20, y + 40]
+            elif p["label"] == "court_point":
+                note = p.get("note") or ""
+                if note in COURT_LANDMARKS:
+                    out["calibration"][note] = [x, y]
+        Path(path).write_text(json.dumps(out, indent=2))
+
+
+class SeederApp:
+    def __init__(self, root: tk.Tk):
+        self.root = root
+        self.root.title("Basketball Film Seeder")
+        self.cap: cv2.VideoCapture | None = None
+        self.video_path = ""
+        self.fps = 30.0
+        self.frame_count = 0
+        self.frame_idx = 0
+        self.playing = False
+        self.store = SeedStore()
+        self.seeds_path = ""
+        self.active_label = "ball"
+        self.scale = 1.0
+        self.drag_start: tuple[int, int] | None = None
+        self.drag_rect_id = None
+        self._after_id = None
+
+        self._build_ui()
+        self.root.bind("<space>", lambda e: self.toggle_play())
+        self.root.bind("<Left>", lambda e: self.step(-1))
+        self.root.bind("<Right>", lambda e: self.step(1))
+        self.root.bind("<Key-.>", lambda e: self.step(10))
+        self.root.bind("<Key-,>", lambda e: self.step(-10))
+
+    # ---------- UI ----------
+    def _build_ui(self):
+        top = ttk.Frame(self.root)
+        top.pack(side=tk.TOP, fill=tk.X)
+        ttk.Button(top, text="Open Video...", command=self.open_video).pack(side=tk.LEFT, padx=2, pady=2)
+        ttk.Button(top, text="Open Seeds...", command=self.open_seeds).pack(side=tk.LEFT, padx=2)
+        ttk.Button(top, text="Save Seeds", command=self.save_seeds).pack(side=tk.LEFT, padx=2)
+        ttk.Button(top, text="Export pipeline seeds.json", command=self.export_pipeline).pack(side=tk.LEFT, padx=2)
+        self.path_label = ttk.Label(top, text="no video loaded")
+        self.path_label.pack(side=tk.LEFT, padx=8)
+
+        mid = ttk.Frame(self.root)
+        mid.pack(side=tk.TOP, fill=tk.X)
+        self.play_btn = ttk.Button(mid, text="Play", command=self.toggle_play)
+        self.play_btn.pack(side=tk.LEFT, padx=2)
+        ttk.Button(mid, text="|<", command=lambda: self.seek(0)).pack(side=tk.LEFT)
+        ttk.Button(mid, text="-1f", command=lambda: self.step(-1)).pack(side=tk.LEFT)
+        ttk.Button(mid, text="+1f", command=lambda: self.step(1)).pack(side=tk.LEFT)
+        self.slider = ttk.Scale(mid, from_=0, to=1000, orient=tk.HORIZONTAL, command=self.on_slider)
+        self.slider.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=4)
+        self.time_label = ttk.Label(mid, text="0 / 0")
+        self.time_label.pack(side=tk.LEFT, padx=4)
+        ttk.Label(mid, text="Speed:").pack(side=tk.LEFT)
+        self.speed = ttk.Combobox(mid, values=["0.25x", "0.5x", "1x", "2x", "4x"], width=4, state="readonly")
+        self.speed.set("1x")
+        self.speed.pack(side=tk.LEFT, padx=2)
+
+        body = ttk.Frame(self.root)
+        body.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
+        self.canvas = tk.Canvas(body, bg="black", width=960, height=540)
+        self.canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        self.canvas.bind("<Button-1>", self.on_click)
+        self.canvas.bind("<B1-Motion>", self.on_drag)
+        self.canvas.bind("<ButtonRelease-1>", self.on_release)
+
+        side = ttk.Frame(body, width=260)
+        side.pack(side=tk.RIGHT, fill=tk.Y)
+        side.pack_propagate(False)
+        ttk.Label(side, text="Click label:").pack(anchor=tk.W, padx=4, pady=(4, 0))
+        self.label_var = tk.StringVar(value=self.active_label)
+        for label in LABELS:
+            rb = ttk.Radiobutton(side, text=label.replace("_", " "), variable=self.label_var,
+                                 value=label, command=self.on_label_change)
+            rb.pack(anchor=tk.W, padx=12)
+        ttk.Label(side, text="Court landmark (for court points):").pack(anchor=tk.W, padx=4, pady=(8, 0))
+        self.landmark_var = tk.StringVar(value=COURT_LANDMARKS[0])
+        ttk.Combobox(side, textvariable=self.landmark_var, values=COURT_LANDMARKS,
+                     state="readonly").pack(fill=tk.X, padx=4)
+        ttk.Label(side, text="Team names (0 = our team, 1 = theirs):").pack(anchor=tk.W, padx=4, pady=(8, 0))
+        names = ttk.Frame(side)
+        names.pack(fill=tk.X, padx=4)
+        self.team0_var = tk.StringVar(value="Scituate")
+        self.team1_var = tk.StringVar(value="Cohasset")
+        ttk.Entry(names, textvariable=self.team0_var, width=12).pack(side=tk.LEFT)
+        ttk.Entry(names, textvariable=self.team1_var, width=12).pack(side=tk.LEFT, padx=2)
+        ttk.Button(side, text="Apply team names", command=self.apply_team_names).pack(fill=tk.X, padx=4, pady=2)
+        ttk.Button(side, text="Delete selected seed", command=self.delete_selected).pack(fill=tk.X, padx=4, pady=4)
+        ttk.Separator(side).pack(fill=tk.X, padx=4)
+        ttk.Label(side, text="Seeds:").pack(anchor=tk.W, padx=4)
+        self.listbox = tk.Listbox(side, selectmode=tk.SINGLE)
+        self.listbox.pack(fill=tk.BOTH, expand=True, padx=4, pady=4)
+
+    def on_label_change(self):
+        self.active_label = self.label_var.get()
+
+    def apply_team_names(self):
+        self.store.team_names = {"0": self.team0_var.get().strip() or "0",
+                                 "1": self.team1_var.get().strip() or "1"}
+
+    # ---------- video ----------
+    def open_video(self):
+        path = filedialog.askopenfilename(filetypes=[("Video", "*.mp4 *.mov *.avi *.mkv"), ("All", "*.*")])
+        if not path:
+            return
+        self.cap = cv2.VideoCapture(path)
+        if not self.cap.isOpened():
+            messagebox.showerror("Error", "Cannot open video")
+            return
+        self.video_path = path
+        self.fps = self.cap.get(cv2.CAP_PROP_FPS) or 30.0
+        self.frame_count = int(self.cap.get(cv2.CAP_PROP_FRAME_COUNT))
+        self.store.video = path
+        self.store.width = int(self.cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+        self.store.height = int(self.cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+        self.frame_idx = 0
+        self.slider.config(to=max(1, self.frame_count - 1))
+        self.path_label.config(text=Path(path).name)
+        self.show_frame()
+
+    def open_seeds(self):
+        path = filedialog.askopenfilename(filetypes=[("Seeds", "*.json"), ("All", "*.*")])
+        if not path:
+            return
+        self.store = SeedStore.load(path)
+        self.seeds_path = path
+        if self.store.team_names:
+            self.team0_var.set(self.store.team_names.get("0", "0"))
+            self.team1_var.set(self.store.team_names.get("1", "1"))
+        self.refresh_list()
+        self.show_frame()
+
+    def save_seeds(self):
+        if not self.seeds_path:
+            self.seeds_path = filedialog.asksaveasfilename(
+                defaultextension=".json",
+                initialfile=(Path(self.video_path).stem + ".seeds.json" if self.video_path else "seeds.json"),
+                filetypes=[("Seeds", "*.json")])
+        if self.seeds_path:
+            self.store.save(self.seeds_path)
+            messagebox.showinfo("Saved", self.seeds_path)
+
+    def export_pipeline(self):
+        if not self.store.points and not self.store.areas:
+            messagebox.showwarning("Nothing to export", "Add some seeds first")
+            return
+        path = filedialog.asksaveasfilename(
+            defaultextension=".json",
+            initialfile="seeds.json",
+            filetypes=[("Seeds", "*.json")])
+        if path:
+            self.store.export_pipeline_seeds(path)
+            messagebox.showinfo("Exported", f"{path}\nUse with: python -m src.pipeline --video <clip> --seeds {path}")
+
+    def toggle_play(self):
+        self.playing = not self.playing
+        self.play_btn.config(text="Pause" if self.playing else "Play")
+        if self.playing:
+            self._tick()
+
+    def _tick(self):
+        if not self.playing or self.cap is None:
+            return
+        self.step(1, advance_only=True)
+        self._after_id = self.root.after(max(1, int(1000 / self.fps / float(self.speed.get().rstrip("x")))) , self._tick)
+
+    def step(self, delta: int, advance_only: bool = False):
+        if self.cap is None:
+            return
+        self.frame_idx = max(0, min(self.frame_count - 1, self.frame_idx + delta))
+        if not advance_only:
+            self.show_frame()
+        else:
+            self._read_and_show()
+
+    def seek(self, idx: int):
+        if self.cap is None:
+            return
+        self.frame_idx = max(0, min(self.frame_count - 1, int(idx)))
+        self.show_frame()
+
+    def on_slider(self, val):
+        if self.cap is not None and int(float(val)) != self.frame_idx:
+            self.seek(int(float(val)))
+
+    def _read_and_show(self):
+        self.cap.set(cv2.CAP_PROP_POS_FRAMES, self.frame_idx)
+        ok, frame = self.cap.read()
+        if ok:
+            self._draw(frame)
+            self.slider.set(self.frame_idx)
+            self.time_label.config(text=f"{self.frame_idx} / {self.frame_count - 1}  ({self.frame_idx / self.fps:.1f}s)")
+
+    def show_frame(self):
+        if self.cap is None:
+            return
+        self._read_and_show()
+
+    # ---------- drawing ----------
+    def _draw(self, frame):
+        disp = frame.copy()
+        vh, vw = frame.shape[:2]
+        cw = max(1, self.canvas.winfo_width())
+        ch = max(1, self.canvas.winfo_height())
+        self.scale = min(cw / vw, ch / vh)
+        dw, dh = int(vw * self.scale), int(vh * self.scale)
+        disp = cv2.resize(disp, (dw, dh))
+        for a in self.store.areas:
+            color, _ = LABELS[a["label"]]
+            x1, y1, x2, y2 = [v * self.scale for v in a["rect"]]
+            cv2.rectangle(disp, (int(x1), int(y1)), (int(x2), int(y2)), color, 2)
+            cv2.putText(disp, a["label"], (int(x1) + 4, int(y1) + 18), cv2.FONT_HERSHEY_SIMPLEX, 0.55, color, 2)
+        for p in self.store.points:
+            color, _ = LABELS[p["label"]]
+            x, y = p["x"] * self.scale, p["y"] * self.scale
+            cv2.circle(disp, (int(x), int(y)), 7, color, -1)
+            txt = p["label"] + (f" ({p['note']})" if p.get("note") else "")
+            cv2.putText(disp, txt, (int(x) + 10, int(y) - 8), cv2.FONT_HERSHEY_SIMPLEX, 0.55, color, 2)
+        if self.drag_rect_id is not None:
+            pass  # preview drawn on release; keep simple
+        img = cv2.cvtColor(disp, cv2.COLOR_BGR2RGB)
+        self._tk_img = ImageTk.PhotoImage(Image.fromarray(img))
+        self.canvas.create_image(0, 0, anchor=tk.NW, image=self._tk_img)
+
+    # ---------- mouse ----------
+    def _to_video_coords(self, cx, cy):
+        return cx / self.scale, cy / self.scale
+
+    def on_click(self, event):
+        self.drag_start = (event.x, event.y)
+
+    def on_drag(self, event):
+        if self.drag_start is None:
+            return
+        color, is_area = LABELS[self.active_label]
+        if is_area:
+            self.canvas.delete("dragpreview")
+            self.canvas.create_rectangle(self.drag_start[0], self.drag_start[1],
+                                         event.x, event.y, outline="#00ffff", tags="dragpreview")
+
+    def on_release(self, event):
+        if self.drag_start is None:
+            return
+        x0, y0 = self._to_video_coords(*self.drag_start)
+        x1, y1 = self._to_video_coords(event.x, event.y)
+        color, is_area = LABELS[self.active_label]
+        self.canvas.delete("dragpreview")
+        if is_area and abs(event.x - self.drag_start[0]) > 8 and abs(event.y - self.drag_start[1]) > 8:
+            self.store.add_area(self.active_label, [x0, y0, x1, y1], frame=self.frame_idx)
+        else:
+            note = self.landmark_var.get() if self.active_label == "court_point" else ""
+            self.store.add_point(self.active_label, x1, y1, note, frame=self.frame_idx)
+        self.drag_start = None
+        self.refresh_list()
+        self.show_frame()
+
+    def refresh_list(self):
+        self.listbox.delete(0, tk.END)
+        for i, p in enumerate(self.store.points):
+            note = f" ({p['note']})" if p.get("note") else ""
+            self.listbox.insert(tk.END, f"P{i} {p['label']}{note} @({p['x']:.0f},{p['y']:.0f}) f{p.get('frame', 0)}")
+        for i, a in enumerate(self.store.areas):
+            r = a["rect"]
+            self.listbox.insert(tk.END, f"A{i} {a['label']} rect {r[0]:.0f},{r[1]:.0f}->{r[2]:.0f},{r[3]:.0f} f{a.get('frame', 0)}")
+
+    def delete_selected(self):
+        sel = self.listbox.curselection()
+        if not sel:
+            return
+        idx = sel[0]
+        if idx < len(self.store.points):
+            self.store.remove("point", idx)
+        else:
+            self.store.remove("area", idx - len(self.store.points))
+        self.refresh_list()
+        self.show_frame()
+
+
+def main():
+    root = tk.Tk()
+    root.geometry("1280x720")
+    SeederApp(root)
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    main()

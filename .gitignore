@@ -1,0 +1,8 @@
+models/
+outputs/
+data/*.mp4
+data/*.jpg
+web/assets/
+.netlify/
+__pycache__/
+*.pyc

@@ -1,0 +1,60 @@
+"""Visual outputs: annotated video, shot chart, ball heatmap on a court diagram."""
+from __future__ import annotations
+
+import cv2
+import numpy as np
+
+from .court import draw_court
+
+
+def annotate_frame(frame, det, events_this_frame, teams: dict[int, int]):
+    out = frame.copy()
+    for p in det.players:
+        x1, y1, x2, y2 = [int(v) for v in p["box"]]
+        team = teams.get(p["track_id"])
+        color = (40, 40, 220) if team == 0 else (220, 120, 40)
+        cv2.rectangle(out, (x1, y1), (x2, y2), color, 2)
+        cv2.putText(out, f"#{p['track_id']} T{team}", (x1, max(0, y1 - 6)),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.5, color, 1)
+    if det.ball:
+        x1, y1, x2, y2 = [int(v) for v in det.ball["box"]]
+        cv2.circle(out, (int((x1 + x2) / 2), int((y1 + y2) / 2)), 6, (0, 200, 255), -1)
+    if det.hoop:
+        x1, y1, x2, y2 = [int(v) for v in det.hoop["box"]]
+        cv2.rectangle(out, (x1, y1), (x2, y2), (0, 255, 0), 2)
+    for e in events_this_frame:
+        cv2.putText(out, e.type.upper(), (20, 30 + 20 * len(events_this_frame)),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 0, 255), 2)
+    return out
+
+
+def shot_chart(stats: dict, width_ft=94.0, height_ft=50.0, px_per_ft=12.0) -> np.ndarray:
+    img = draw_court(width_ft, height_ft, px_per_ft)
+    for sh in stats["shots"]:
+        if not sh["court_xy"]:
+            continue
+        x, y = sh["court_xy"]
+        pt = (int(x * px_per_ft), int(y * px_per_ft))
+        if sh["result"] == "make":
+            cv2.circle(img, pt, 8, (0, 180, 0), 2)
+        elif sh["result"] == "miss":
+            cv2.line(img, (pt[0] - 6, pt[1] - 6), (pt[0] + 6, pt[1] + 6), (0, 0, 220), 2)
+            cv2.line(img, (pt[0] - 6, pt[1] + 6), (pt[0] + 6, pt[1] - 6), (0, 0, 220), 2)
+    return img
+
+
+def heatmap(ball_court_pts: list, width_ft=94.0, height_ft=50.0, px_per_ft=12.0) -> np.ndarray:
+    court = draw_court(width_ft, height_ft, px_per_ft)
+    h, w = court.shape[:2]
+    acc = np.zeros((h, w), np.float32)
+    for x, y in ball_court_pts:
+        if 0 <= x <= width_ft and 0 <= y <= height_ft:
+            acc[int(y * px_per_ft), int(x * px_per_ft)] += 1.0
+    if acc.max() > 0:
+        acc = acc / acc.max()
+    acc = cv2.GaussianBlur(acc, (0, 0), px_per_ft * 1.5)
+    if acc.max() > 0:
+        acc = acc / acc.max()
+    heat = cv2.applyColorMap((acc * 255).astype(np.uint8), cv2.COLORMAP_JET)
+    out = cv2.addWeighted(court, 0.45, heat, 0.55, 0)
+    return out

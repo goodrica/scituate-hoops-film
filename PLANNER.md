@@ -1,0 +1,35 @@
+# Master Project Planner — Basketball Game-Film Analysis
+
+Scituate (white, our team) vs Cohasset (navy). Goal: pro-style film analysis from raw
+video — shot chart, shot %, rebounds, turnovers, heatmap.
+
+## Done
+- [x] Research: E-BARD YOLOv8n (HF) for ball/hoop/player/ref detection; ByteTrack tracking
+- [x] Pipeline: detection -> tracking -> camera-motion-compensated seeds -> events -> stats
+- [x] Windows seeding app (`run_seeder.bat`): frame-aware clicks for ball/rim/refs/players/coach/bench/ignore + court landmarks + team names
+- [x] Camera-motion compensation (`src/motion.py`, ECC+ORB keyframes) so seeds follow pan/zoom
+- [x] Verified on clips 20261205_140707.mp4 and 20261205_140906.mp4 (events + annotated video)
+- [x] Web viewer staged in `web/` (Netlify site `scituate-cohasset-film` created)
+
+## In progress
+- [ ] Deploy viewer to Netlify (blocked in sandbox; run `npx netlify-cli deploy --prod --dir .` in `web/`)
+- [ ] Push this repo to GitHub and share with collaborator
+
+## Next up
+- [ ] Seed 4+ court landmarks per clip -> real shot chart + heatmap
+- [ ] Filter glitch-speed false-positive shots (clip1 f989, clip2 f1191)
+- [ ] Jersey-number OCR (PARSeq) so stats attach to player numbers
+- [ ] Full-game support: frame stride locally, HF GPU sandbox for long videos, scene-cut handling
+- [ ] Web-based seeder (browser) on the Netlify site so collaborators can seed without Python
+
+## How to run
+```bash
+pip install -r requirements.txt
+python -c "from huggingface_hub import hf_hub_download; hf_hub_download('GabrieleGiudici/E-BARD-detection-models','BODD_yolov8n_0001.pt', local_dir='models/ebard')"
+run_seeder.bat                 # seed a clip -> data/<clip>.seeds.json
+python -m src.pipeline --video data/<clip>.mp4 --seeds data/<clip>.seeds.json --out outputs/<clip>
+```
+
+## Open questions
+- Which full-game footage first (Wasabi bucket)?
+- Do we want per-player shot charts once jersey OCR lands?

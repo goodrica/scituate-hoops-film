@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scituate vs Cohasset — Game Film Analysis</title>
+<style>
+  :root { --bg:#0f1115; --card:#171a21; --text:#e8eaf0; --muted:#9aa3b2; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:system-ui,Segoe UI,Roboto,sans-serif; }
+  header { padding:24px 32px 8px; }
+  header h1 { margin:0 0 4px; font-size:22px; }
+  header p { margin:0; color:var(--muted); font-size:14px; }
+  main { padding:16px 32px 48px; display:grid; gap:24px; }
+  .clip { background:var(--card); border-radius:12px; padding:20px; }
+  .clip h2 { margin:0 0 4px; font-size:17px; }
+  .clip .sub { color:var(--muted); font-size:13px; margin-bottom:14px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:16px; }
+  video { width:100%; border-radius:8px; background:#000; }
+  img.chart { width:100%; border-radius:8px; background:#f5f5f5; }
+  table { border-collapse:collapse; width:100%; font-size:13px; }
+  th,td { text-align:right; padding:6px 10px; border-bottom:1px solid #262b36; }
+  th:first-child,td:first-child { text-align:left; }
+  th { color:var(--muted); font-weight:600; }
+  .events { font-size:12.5px; color:var(--muted); max-height:180px; overflow:auto; margin-top:12px; }
+  .events div { padding:2px 0; border-bottom:1px solid #20242e; }
+  .badge { display:inline-block; background:#232937; border-radius:6px; padding:1px 8px; margin-right:6px; font-size:12px; }
+  footer { color:var(--muted); font-size:12px; padding:0 32px 24px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Scituate vs Cohasset — Game Film Analysis</h1>
+  <p>Auto-detected from raw video: players, ball, rims, refs &rarr; possessions, shots, rebounds, turnovers. Built with E-BARD (Hugging Face) + ByteTrack + camera-motion-compensated seeding.</p>
+</header>
+<main id="main"></main>
+<footer>Pipeline: YOLOv8n (E-BARD) detection &middot; ByteTrack tracking &middot; homography court map &middot; event state machine. Videos annotated with boxes, track IDs, team colors.</footer>
+<script>
+const CLIPS = [
+  { title: "Clip 1 — 20261205_140707.mp4 (36.9s)", video: "assets/clip1_annotated.mp4",
+    chart: "assets/clip1_shot_chart.png", heat: "assets/clip1_heatmap.png",
+    stats: "assets/clip1_stats.json", events: "assets/clip1_events.json" },
+  { title: "Clip 2 — 20261205_140906.mp4 (40.3s)", video: "assets/clip2_annotated.mp4",
+    chart: "assets/clip2_shot_chart.png", heat: "assets/clip2_heatmap.png",
+    stats: "assets/clip2_stats.json", events: "assets/clip2_events.json" },
+];
+
+async function loadClip(c) {
+  const [stats, events] = await Promise.all([
+    fetch(c.stats).then(r => r.json()), fetch(c.events).then(r => r.json()).catch(() => []),
+  ]);
+  const el = document.createElement("section");
+  el.className = "clip";
+  const rows = Object.entries(stats.teams).map(([team, s]) =>
+    `<tr><td>${team}</td><td>${s.FGM}/${s.FGA}</td><td>${s["FG%"] ?? "—"}</td><td>${s["3PM"]}/${s["3PA"]}</td><td>${s.off_rebounds}</td><td>${s.def_rebounds}</td><td>${s.turnovers}</td><td>${s.steals}</td></tr>`).join("");
+  const ev = events.map(e =>
+    `<div><span class="badge">f${e.frame}</span>${e.type.toUpperCase()} — team ${e.team}, player ${e.player} ${e.detail || ""}</div>`).join("");
+  el.innerHTML = `
+    <h2>${c.title}</h2>
+    <div class="sub">Annotated video &middot; shot chart &middot; ball heatmap &middot; team stats &middot; event log</div>
+    <div class="grid">
+      <div><video controls preload="metadata" src="${c.video}"></video></div>
+      <div><img class="chart" src="${c.chart}" alt="shot chart"><img class="chart" src="${c.heat}" alt="heatmap" style="margin-top:12px"></div>
+      <div>
+        <table><tr><th>Team</th><th>FG</th><th>FG%</th><th>3PT</th><th>Off reb</th><th>Def reb</th><th>TO</th><th>Stl</th></tr>${rows}</table>
+        <div class="events">${ev || "no events detected"}</div>
+      </div>
+    </div>`;
+  document.getElementById("main").appendChild(el);
+}
+CLIPS.forEach(loadClip);
+</script>
+</body>
+</html>

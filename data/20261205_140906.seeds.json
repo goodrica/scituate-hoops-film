@@ -1,0 +1,90 @@
+{
+  "video": "E:/AI-Projects/Mistral/Basketball/data/20261205_140906.mp4",
+  "width": 1920,
+  "height": 1080,
+  "points": [
+    {
+      "label": "rim",
+      "x": 1424.9,
+      "y": 440.5,
+      "note": ""
+    },
+    {
+      "label": "ball",
+      "x": 1291.3,
+      "y": 335.1,
+      "note": ""
+    },
+    {
+      "label": "referee",
+      "x": 1872.9,
+      "y": 585.4,
+      "note": ""
+    },
+    {
+      "label": "coach",
+      "x": 944.9,
+      "y": 517.6,
+      "note": ""
+    },
+    {
+      "label": "bench",
+      "x": 713.4,
+      "y": 560.9,
+      "note": ""
+    },
+    {
+      "label": "ignore",
+      "x": 773.6,
+      "y": 417.9,
+      "note": ""
+    },
+    {
+      "label": "court_point",
+      "x": 1138.8,
+      "y": 591.1,
+      "note": "corner_tr"
+    },
+    {
+      "label": "court_point",
+      "x": 423.5,
+      "y": 624.9,
+      "note": "half_tl"
+    },
+    {
+      "label": "our_player",
+      "x": 1404.2,
+      "y": 636.2,
+      "note": ""
+    },
+    {
+      "label": "their_player",
+      "x": 1549.2,
+      "y": 664.5,
+      "note": ""
+    },
+    {
+      "label": "their_player",
+      "x": 1455.1,
+      "y": 647.5,
+      "note": ""
+    },
+    {
+      "label": "their_player",
+      "x": 1185.9,
+      "y": 613.6,
+      "note": ""
+    },
+    {
+      "label": "their_player",
+      "x": 1103.1,
+      "y": 576.0,
+      "note": ""
+    }
+  ],
+  "areas": [],
+  "team_names": {
+    "0": "Scituate",
+    "1": "Cohasset"
+  }
+}
