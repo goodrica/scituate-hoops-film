@@ -154,6 +154,7 @@ def run(video: str, config_path: str, seeds_path: str | None, stride_override: i
     ev.finalize()
     stats = compute_stats(all_events, cfg["court"]["three_pt_radius_ft"],
                           possessions=ev.possessions)
+    stats["video"] = video
     # approximate court position for shots when the court isn't calibrated:
     # map the release pixel proportionally onto the court (marked as approx)
     for sh in stats["shots"]:

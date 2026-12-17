@@ -15,6 +15,10 @@ video — shot chart, shot %, rebounds, turnovers, heatmap.
 - [ ] Deploy viewer to Netlify (blocked in sandbox; run `npx netlify-cli deploy --prod --dir .` in `web/`)
 - [ ] Push this repo to GitHub and share with collaborator
 
+## UI staging
+- [x] File menu (top-left): Save Project (bundles seeds+outputs into .project.json), Export pipeline seeds, Exit — done 2026-12-17
+- [x] Report menu: Print Stats Report (formatted clip/game stats window + Windows print) — staged 2026-12-17
+
 ## Multi-sport (see MULTISPORT_PLAN.md)
 - [x] Phase 1: launcher sport-picker (Basketball/Soccer/Baseball) + per-sport configs — done 2026-12-17
 - [ ] Phase 2: Soccer — pitch diagram, goal/ball model, shots-on-goal/foul events

@@ -147,9 +147,10 @@ class SeedStore:
 
 
 class SeederApp:
-    def __init__(self, root: tk.Tk):
+    def __init__(self, root: tk.Tk, sport: str = "basketball"):
         self.root = root
-        self.root.title("Basketball Film Seeder")
+        self.sport = sport
+        self.root.title(f"Film Studio Seeder — {sport.title()}")
         self.cap: cv2.VideoCapture | None = None
         self.video_path = ""
         self.fps = 30.0
@@ -173,6 +174,7 @@ class SeederApp:
 
     # ---------- UI ----------
     def _build_ui(self):
+        self._build_menu()
         top = ttk.Frame(self.root)
         top.pack(side=tk.TOP, fill=tk.X)
         ttk.Button(top, text="Open Video...", command=self.open_video).pack(side=tk.LEFT, padx=2, pady=2)
@@ -244,6 +246,92 @@ class SeederApp:
         ttk.Label(side, text="Seeds:").pack(anchor=tk.W, padx=4)
         self.listbox = tk.Listbox(side, selectmode=tk.SINGLE)
         self.listbox.pack(fill=tk.BOTH, expand=True, padx=4, pady=4)
+
+    def _build_menu(self):
+        menubar = tk.Menu(self.root)
+        file_menu = tk.Menu(menubar, tearoff=0)
+        file_menu.add_command(label="Save Project", command=self.save_project)
+        file_menu.add_command(label="Export pipeline seeds.json", command=self.export_pipeline)
+        file_menu.add_separator()
+        file_menu.add_command(label="Exit", command=self.root.destroy)
+        menubar.add_cascade(label="File", menu=file_menu)
+        report_menu = tk.Menu(menubar, tearoff=0)
+        report_menu.add_command(label="Print Stats Report", command=self.print_report)
+        menubar.add_cascade(label="Report", menu=report_menu)
+        self.root.config(menu=menubar)
+
+    def save_project(self):
+        """Bundle seeds + any analysis outputs for this video into one project file."""
+        if not self.video_path:
+            messagebox.showwarning("No video", "Open a video first")
+            return
+        stem = Path(self.video_path).stem
+        project = {"video": self.video_path, "sport": getattr(self, "sport", "basketball"),
+                   "seeds": self.store.to_dict(), "outputs": {}}
+        for cand in [ROOT / "outputs" / f"{stem}_seeded", ROOT / "outputs" / stem,
+                     ROOT / "outputs" / f"{stem}_summary"]:
+            if cand.exists():
+                for f in cand.glob("*.json"):
+                    project["outputs"][f.name] = json.loads(f.read_text())
+                break
+        path = filedialog.asksaveasfilename(defaultextension=".project.json",
+                                            initialfile=f"{stem}.project.json",
+                                            filetypes=[("Project", "*.project.json")])
+        if path:
+            Path(path).write_text(json.dumps(project, indent=2))
+            messagebox.showinfo("Saved", path)
+
+    def print_report(self):
+        """Well-formatted stats report for the loaded clip (or its game summary)."""
+        if not self.video_path:
+            messagebox.showwarning("No video", "Open a video first")
+            return
+        stem = Path(self.video_path).stem
+        lines = [f"FILM STUDIO REPORT — {stem}", "=" * 60, ""]
+        stats = None
+        cands = sorted((ROOT / "outputs").glob("*/stats.json"))
+        cands.sort(key=lambda c: 0 if ("seeded" in c.parent.name or "summary" in c.parent.name) else 1)
+        for cand in cands:
+            try:
+                s = json.loads(cand.read_text())
+            except Exception:
+                continue
+            if s.get("video", "").endswith(Path(self.video_path).name):
+                stats = s
+                break
+        if stats is None:
+            lines.append("No analysis outputs found yet for this clip.")
+            lines.append("Run: python -m src.pipeline --video <clip> --seeds <clip>.seeds.json")
+        else:
+            names = self.store.team_names or {}
+            for team, s in stats.get("teams", {}).items():
+                t = names.get(str(team), str(team))
+                lines.append(f"{t}:  FG {s.get('FGM',0)}/{s.get('FGA',0)} ({s.get('FG%')})  "
+                             f"3PT {s.get('3PM',0)}/{s.get('3PA',0)}  REB {s.get('rebounds',0)} "
+                             f"(off {s.get('off_rebounds',0)}/def {s.get('def_rebounds',0)})  "
+                             f"TO {s.get('turnovers',0)}  STL {s.get('steals',0)}  "
+                             f"POSS {s.get('possessions',0)} (no-shot {s.get('empty_possessions',0)})")
+            lines += ["", "SHOTS:"]
+            for sh in stats.get("shots", []):
+                lines.append(f"  frame {sh['frame']}: team {sh.get('team')} player {sh.get('player')} "
+                             f"-> {sh.get('result')} {'3PT' if sh.get('is_three') else ''}")
+            if stats.get("tags"):
+                lines += ["", "HUMAN TAGS: " + ", ".join(f"{k}x{v}" for k, v in stats["tags"].items())]
+        report = "\n".join(lines)
+
+        win = tk.Toplevel(self.root)
+        win.title(f"Report — {stem}")
+        win.geometry("720x520")
+        txt = tk.Text(win, wrap=tk.WORD, font=("Consolas", 10))
+        txt.insert("1.0", report)
+        txt.pack(fill=tk.BOTH, expand=True, padx=8, pady=8)
+
+        def do_print():
+            import os, tempfile
+            p = Path(tempfile.gettempdir()) / f"report_{stem}.txt"
+            p.write_text(report)
+            os.startfile(str(p), "print")  # Windows: sends to default printer
+        ttk.Button(win, text="Print", command=do_print).pack(pady=6)
 
     def on_label_change(self):
         self.active_label = self.label_var.get()
@@ -455,8 +543,7 @@ def main():
     load_sport_config(a.sport)
     root = tk.Tk()
     root.geometry("1280x720")
-    root.title(f"Film Studio Seeder — {a.sport.title()}")
-    SeederApp(root)
+    SeederApp(root, sport=a.sport)
     root.mainloop()
 
 
