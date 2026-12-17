@@ -141,6 +141,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--video", default=None, help="split one video file now")
     ap.add_argument("--watch", default=None, help="folder to watch for new full-game videos")
+    ap.add_argument("--once", default=None, help="process any new files in this folder once, then exit")
     ap.add_argument("--chunks-root", default="data/chunks")
     ap.add_argument("--max-chunk-seconds", type=float, default=MAX_CHUNK_SECONDS)
     ap.add_argument("--min-chunk-seconds", type=float, default=MIN_CHUNK_SECONDS)
@@ -149,6 +150,10 @@ def main():
     chunks_root.mkdir(parents=True, exist_ok=True)
     if a.video:
         split_video(a.video, chunks_root, a.max_chunk_seconds, a.min_chunk_seconds)
+    elif a.once:
+        full_dir = Path(a.once)
+        full_dir.mkdir(parents=True, exist_ok=True)
+        process_new(full_dir, chunks_root)
     elif a.watch:
         full_dir = Path(a.watch)
         full_dir.mkdir(parents=True, exist_ok=True)

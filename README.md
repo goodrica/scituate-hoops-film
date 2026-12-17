@@ -30,6 +30,14 @@ python -c "from huggingface_hub import hf_hub_download; hf_hub_download('Gabriel
 
 ## Usage
 
+**Double-click `Basketball Film Studio.lnk` on the Desktop** (or `basketball_film.bat`
+in the project folder). On launch it automatically: (1) `git pull`s the latest code
+from GitHub, (2) installs/updates Python dependencies, (3) chunks any new videos in
+`data/full_games/`, then (4) opens the seeder app. To recreate the Desktop shortcut:
+`powershell -File make_shortcut.ps1`.
+
+Manual steps:
+
 1. Seed the video with the Windows seeding app (recommended):
 
    ```bash
