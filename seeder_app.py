@@ -160,6 +160,7 @@ class SeederApp:
         self.store = SeedStore()
         self.seeds_path = ""
         self.active_label = "ball"
+        self.show_all_frames = tk.BooleanVar(value=False)
         self.scale = 1.0
         self.drag_start: tuple[int, int] | None = None
         self.drag_rect_id = None
@@ -195,6 +196,8 @@ class SeederApp:
         self.slider.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=4)
         self.time_label = ttk.Label(mid, text="0 / 0")
         self.time_label.pack(side=tk.LEFT, padx=4)
+        ttk.Checkbutton(mid, text="show seeds from all frames",
+                        variable=self.show_all_frames, command=self.show_frame).pack(side=tk.LEFT, padx=6)
         ttk.Label(mid, text="Speed:").pack(side=tk.LEFT)
         self.speed = ttk.Combobox(mid, values=["0.25x", "0.5x", "1x", "2x", "4x"], width=4, state="readonly")
         self.speed.set("1x")
@@ -460,15 +463,20 @@ class SeederApp:
         dw, dh = int(vw * self.scale), int(vh * self.scale)
         disp = cv2.resize(disp, (dw, dh))
         for a in self.store.areas:
+            if not self.show_all_frames.get() and a.get("frame", 0) != self.frame_idx:
+                continue
             color, _ = LABELS[a["label"]]
             x1, y1, x2, y2 = [v * self.scale for v in a["rect"]]
             cv2.rectangle(disp, (int(x1), int(y1)), (int(x2), int(y2)), color, 2)
-            cv2.putText(disp, a["label"], (int(x1) + 4, int(y1) + 18), cv2.FONT_HERSHEY_SIMPLEX, 0.55, color, 2)
+            cv2.putText(disp, f'{a["label"]} f{a.get("frame", 0)}', (int(x1) + 4, int(y1) + 18),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.55, color, 2)
         for p in self.store.points:
+            if not self.show_all_frames.get() and p.get("frame", 0) != self.frame_idx:
+                continue
             color, _ = LABELS[p["label"]]
             x, y = p["x"] * self.scale, p["y"] * self.scale
             cv2.circle(disp, (int(x), int(y)), 7, color, -1)
-            txt = p["label"] + (f" ({p['note']})" if p.get("note") else "")
+            txt = p["label"] + (f" ({p['note']})" if p.get("note") else "") + f" f{p.get('frame', 0)}"
             cv2.putText(disp, txt, (int(x) + 10, int(y) - 8), cv2.FONT_HERSHEY_SIMPLEX, 0.55, color, 2)
         if self.drag_rect_id is not None:
             pass  # preview drawn on release; keep simple
