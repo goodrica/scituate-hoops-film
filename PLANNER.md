@@ -32,6 +32,10 @@ video — shot chart, shot %, rebounds, turnovers, heatmap.
 - [ ] Filter glitch-speed false-positive shots (clip1 f989, clip2 f1191)
 - [ ] Jersey-number OCR (PARSeq) so stats attach to player numbers
 - [ ] Use exported human tags to fine-tune an event-classification model for future runs
+- [ ] **Learning flywheel (seed -> train -> better auto-detection)**: `src/training.py` to convert
+      frame-stamped seeds into a YOLO fine-tune dataset (motion-warp labels onto unseeded frames),
+      and JSONL event tags into a temporal event classifier dataset; fine-tune YOLOv8n per venue/sport;
+      cache court homography per venue so landmarks don't need re-clicking
 - [x] Full-game support: auto-chunker (data/full_games -> scene-cut chunks), per-chunk seed translation, game_summary merge — done 2026-12-14
 - [ ] HF GPU sandbox for long games (speed), optional frame stride
 - [ ] Web-based seeder (browser) on the Netlify site so collaborators can seed without Python
