@@ -11,6 +11,7 @@ Run:  python seeder_app.py     (or double-click run_seeder.bat)
 """
 from __future__ import annotations
 
+import argparse
 import json
 import tkinter as tk
 from pathlib import Path
@@ -18,9 +19,12 @@ from tkinter import filedialog, messagebox, ttk
 
 import cv2
 import numpy as np
+import yaml
 from PIL import Image, ImageTk
 
-# label -> (color BGR for cv2 drawing, is_area)
+ROOT = Path(__file__).parent
+
+# label -> (color BGR for cv2 drawing, is_area)  (defaults; overridden by sport config)
 LABELS = {
     "ball":         ((0, 140, 255), False),
     "rim":          ((0, 255, 0), False),
@@ -39,6 +43,24 @@ COURT_LANDMARKS = [
     "key_tl", "key_tr", "key_bl", "key_br",
     "ft_left", "ft_right",
 ]
+
+EVENT_TAGS = ["steal", "traveling", "double_dribble", "foul", "made_shot", "missed_shot",
+              "rebound", "assist"]
+
+
+def load_sport_config(sport: str) -> dict:
+    path = ROOT / "configs" / "sports" / f"{sport}.yaml"
+    if path.exists():
+        cfg = yaml.safe_load(path.read_text())
+        labels = {k: (tuple(v["color"]), v["area"]) for k, v in cfg.get("labels", {}).items()}
+        if labels:
+            global LABELS
+            LABELS = labels
+        global COURT_LANDMARKS, EVENT_TAGS
+        COURT_LANDMARKS = cfg.get("landmarks", COURT_LANDMARKS)
+        EVENT_TAGS = cfg.get("event_tags", EVENT_TAGS)
+        return cfg
+    return {}
 
 
 class SeedStore:
@@ -117,7 +139,7 @@ class SeedStore:
                 out["team_player"] = [x - 20, y - 40, x + 20, y + 40]
             elif p["label"] == "referee":
                 out["ref"] = [x - 20, y - 40, x + 20, y + 40]
-            elif p["label"] == "court_point":
+            elif p["label"].endswith("_point"):
                 note = p.get("note") or ""
                 if note in COURT_LANDMARKS:
                     out["calibration"][note] = [x, y]
@@ -193,7 +215,7 @@ class SeederApp:
             rb = ttk.Radiobutton(side, text=label.replace("_", " "), variable=self.label_var,
                                  value=label, command=self.on_label_change)
             rb.pack(anchor=tk.W, padx=12)
-        ttk.Label(side, text="Court landmark (for court points):").pack(anchor=tk.W, padx=4, pady=(8, 0))
+        ttk.Label(side, text="Field landmark (for field/court points):").pack(anchor=tk.W, padx=4, pady=(8, 0))
         self.landmark_var = tk.StringVar(value=COURT_LANDMARKS[0])
         ttk.Combobox(side, textvariable=self.landmark_var, values=COURT_LANDMARKS,
                      state="readonly").pack(fill=tk.X, padx=4)
@@ -213,7 +235,7 @@ class SeederApp:
         ttk.Radiobutton(tr, text="Scituate", variable=self.tag_team_var, value=0).pack(side=tk.LEFT)
         ttk.Radiobutton(tr, text="Cohasset", variable=self.tag_team_var, value=1).pack(side=tk.LEFT)
         tags = ttk.Frame(side); tags.pack(fill=tk.X, padx=4, pady=2)
-        for i, t in enumerate(["steal", "traveling", "double_dribble", "foul", "made_shot", "missed_shot", "rebound", "assist"]):
+        for i, t in enumerate(EVENT_TAGS):
             ttk.Button(tags, text=t, width=10,
                        command=lambda t=t: self.stamp_tag(t)).grid(row=i // 2, column=i % 2, padx=1, pady=1)
         ttk.Button(side, text="Export training labels (JSONL)", command=self.export_training).pack(fill=tk.X, padx=4, pady=4)
@@ -392,7 +414,7 @@ class SeederApp:
         if is_area and abs(event.x - self.drag_start[0]) > 8 and abs(event.y - self.drag_start[1]) > 8:
             self.store.add_area(self.active_label, [x0, y0, x1, y1], frame=self.frame_idx)
         else:
-            note = self.landmark_var.get() if self.active_label == "court_point" else ""
+            note = self.landmark_var.get() if self.active_label.endswith("_point") else ""
             self.store.add_point(self.active_label, x1, y1, note, frame=self.frame_idx)
         self.drag_start = None
         self.refresh_list()
@@ -427,8 +449,13 @@ class SeederApp:
 
 
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--sport", default="basketball", choices=["basketball", "soccer", "baseball"])
+    a = ap.parse_args()
+    load_sport_config(a.sport)
     root = tk.Tk()
     root.geometry("1280x720")
+    root.title(f"Film Studio Seeder — {a.sport.title()}")
     SeederApp(root)
     root.mainloop()
 

@@ -15,6 +15,12 @@ video — shot chart, shot %, rebounds, turnovers, heatmap.
 - [ ] Deploy viewer to Netlify (blocked in sandbox; run `npx netlify-cli deploy --prod --dir .` in `web/`)
 - [ ] Push this repo to GitHub and share with collaborator
 
+## Multi-sport (see MULTISPORT_PLAN.md)
+- [x] Phase 1: launcher sport-picker (Basketball/Soccer/Baseball) + per-sport configs — done 2026-12-17
+- [ ] Phase 2: Soccer — pitch diagram, goal/ball model, shots-on-goal/foul events
+- [ ] Phase 3: Baseball — diamond diagram, pitch/hit/out events, scoreboard OCR
+- [ ] Per-sport HF model registry with download-on-first-run
+
 ## Next up
 - [x] Possession ledger + turnover tracking ("no-shot" possessions counted) — done 2026-12-14
 - [x] Quick event-tag buttons in seeder (steal/traveling/double dribble/...) + JSONL training-label export — done 2026-12-14

@@ -1,0 +1,15 @@
+sport: baseball
+labels:
+  ball:         { color: [0, 140, 255], area: false }
+  umpire:       { color: [255, 200, 0],  area: false }
+  batter:       { color: [40, 40, 220],  area: false }
+  pitcher:      { color: [220, 120, 40], area: false }
+  our_player:   { color: [200, 0, 200],  area: false }
+  their_player: { color: [0, 255, 255],  area: false }
+  field_point:  { color: [255, 0, 255],  area: false }
+  bench:        { color: [0, 255, 255],  area: true }
+  ignore:       { color: [60, 60, 60],   area: true }
+event_tags: [strike, ball, hit, out, error, home_run, stolen_base, walk, rbi]
+landmarks: [home, first, second, third, pitcher_mound, left_field, center_field, right_field]
+field: { type: diamond, base_path_ft: 90.0 }
+model: { weights: models/baseball/yolov8n_baseball.pt, conf_threshold: 0.25, imgsz: 640 }  # download on first run

@@ -1,0 +1,16 @@
+sport: soccer
+labels:
+  ball:         { color: [0, 140, 255], area: false }
+  goal:         { color: [0, 255, 0],    area: false }
+  referee:      { color: [255, 200, 0],  area: false }
+  our_player:   { color: [40, 40, 220],  area: false }
+  their_player: { color: [220, 120, 40], area: false }
+  coach:        { color: [200, 0, 200],  area: false }
+  field_point:  { color: [255, 0, 255],  area: false }
+  bench:        { color: [0, 255, 255],  area: true }
+  ignore:       { color: [60, 60, 60],   area: true }
+event_tags: [goal, shot_on_target, foul, yellow_card, red_card, offside, corner, free_kick, penalty, save]
+landmarks: [corner_tl, corner_tr, corner_bl, corner_br, half_tl, half_tr,
+            box_tl, box_tr, box_bl, box_br, penalty_spot_left, penalty_spot_right, center]
+field: { type: pitch, length_m: 105.0, width_m: 68.0 }
+model: { weights: models/soccer/yolov8n_soccer.pt, conf_threshold: 0.25, imgsz: 640 }  # download on first run

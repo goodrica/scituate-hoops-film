@@ -1,0 +1,16 @@
+sport: basketball
+labels:
+  ball:         { color: [0, 140, 255], area: false }
+  rim:          { color: [0, 255, 0],    area: false }
+  referee:      { color: [255, 200, 0],  area: false }
+  our_player:   { color: [40, 40, 220],  area: false }
+  their_player: { color: [220, 120, 40], area: false }
+  coach:        { color: [200, 0, 200],  area: false }
+  court_point:  { color: [255, 0, 255],  area: false }
+  bench:        { color: [0, 255, 255],  area: true }
+  ignore:       { color: [60, 60, 60],   area: true }
+event_tags: [steal, traveling, double_dribble, foul, made_shot, missed_shot, rebound, assist]
+landmarks: [corner_tl, corner_tr, corner_bl, corner_br, half_tl, half_tr,
+            key_tl, key_tr, key_bl, key_br, ft_left, ft_right]
+field: { type: court, width_ft: 94.0, height_ft: 50.0, three_pt_radius_ft: 23.75 }
+model: { weights: models/ebard/BODD_yolov8n_0001.pt, conf_threshold: 0.25, imgsz: 704 }

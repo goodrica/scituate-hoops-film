@@ -23,7 +23,7 @@ if not exist data\full_games mkdir data\full_games
 python -m src.chunker --once data\full_games 2>nul
 if errorlevel 1 echo       (chunker skipped - no new files or not ready yet)
 
-echo [4/4] Launching the seeder / analysis app...
+echo [4/4] Launching Film Studio (sport picker)...
 echo.
-python seeder_app.py
+python launcher.py
 pause
