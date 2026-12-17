@@ -1,0 +1,32 @@
+:root { --bg:#0f1115; --card:#171a21; --text:#e8eaf0; --muted:#9aa3b2; --accent:#4f8cff; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font-family:system-ui,Segoe UI,Roboto,sans-serif; }
+nav { display:flex; gap:4px; padding:12px 24px; background:#0b0d11; border-bottom:1px solid #222834; align-items:center; }
+nav .brand { font-weight:700; margin-right:24px; }
+nav a { color:var(--muted); text-decoration:none; padding:8px 14px; border-radius:8px; }
+nav a.active, nav a:hover { color:var(--text); background:#1c212c; }
+main { padding:20px 28px 48px; }
+h1 { font-size:20px; margin:8px 0 4px; }
+h2 { font-size:16px; margin:0 0 4px; }
+.muted { color:var(--muted); font-size:13px; }
+.card { background:var(--card); border-radius:12px; padding:18px; margin-bottom:20px; }
+.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:16px; }
+video, img.chart { width:100%; border-radius:8px; background:#000; }
+table { border-collapse:collapse; width:100%; font-size:13px; }
+th,td { text-align:right; padding:6px 10px; border-bottom:1px solid #262b36; }
+th:first-child,td:first-child { text-align:left; }
+th { color:var(--muted); font-weight:600; }
+.events { font-size:12.5px; color:var(--muted); max-height:200px; overflow:auto; margin-top:10px; }
+.events div { padding:2px 0; border-bottom:1px solid #20242e; }
+.badge { display:inline-block; background:#232937; border-radius:6px; padding:1px 8px; margin-right:6px; font-size:12px; }
+button, .btn { background:#232937; color:var(--text); border:1px solid #313949; border-radius:8px;
+  padding:7px 14px; font-size:13px; cursor:pointer; text-decoration:none; display:inline-block; }
+button:hover, .btn:hover { background:#2c3444; }
+button.active { background:var(--accent); border-color:var(--accent); color:#fff; }
+.tagbtn { margin:2px; }
+#seederCanvas { position:absolute; left:0; top:0; cursor:crosshair; }
+#seederWrap { position:relative; display:inline-block; }
+#seedList { font-size:12.5px; color:var(--muted); max-height:220px; overflow:auto; }
+#seedList div { padding:2px 0; border-bottom:1px solid #20242e; cursor:pointer; }
+#seedList div:hover { color:var(--text); }
+input[type=range] { width:100%; }

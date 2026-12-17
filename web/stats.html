@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Film Studio — Stats</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="m"></main>
+<script src="app.js"></script>
+<script>
+const params = new URLSearchParams(location.search);
+loadManifest().then(async mf => {
+  const clipId = params.get("clip");
+  const clips = clipId ? mf.clips.filter(c => c.id === clipId) : mf.clips;
+  let html = navBar("stats") + `<main><h1>Stats</h1><p class="muted">Per-clip and per-game stats, shot charts, heatmaps, event logs.</p>`;
+  for (const c of clips) {
+    const [stats, events] = await Promise.all([
+      fetch(c.stats).then(r => r.json()), fetch(c.events).then(r => r.json()).catch(() => []),
+    ]);
+    const tags = stats.tags && Object.keys(stats.tags).length
+      ? `<p class="muted">Human tags: ${Object.entries(stats.tags).map(([k,v])=>`${k} x${v}`).join(", ")}</p>` : "";
+    html += `<div class="card"><h2>${c.title}</h2>
+      <div class="grid">
+        <div>${statsTable(stats, mf.team_names)}${tags}
+          <div class="events">${eventLog(events)}</div></div>
+        <div><img class="chart" src="${c.shot_chart}" alt="shot chart">
+             <img class="chart" src="${c.heatmap}" alt="heatmap" style="margin-top:10px"></div>
+      </div></div>`;
+  }
+  document.getElementById("m").innerHTML = html + "</main>";
+});
+</script>
+</body>
+</html>

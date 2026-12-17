@@ -38,7 +38,8 @@ video — shot chart, shot %, rebounds, turnovers, heatmap.
       cache court homography per venue so landmarks don't need re-clicking
 - [x] Full-game support: auto-chunker (data/full_games -> scene-cut chunks), per-chunk seed translation, game_summary merge — done 2026-12-14
 - [ ] HF GPU sandbox for long games (speed), optional frame stride
-- [ ] Web-based seeder (browser) on the Netlify site so collaborators can seed without Python
+- [x] Web viewer + online Stats section + Web Seeder (browser seeding: click/drag seeds, event tags, frame scrub, localStorage + JSON download) — done 2026-12-17; deploy via `npx netlify-cli deploy --prod --dir .` in web/
+- [ ] Web seeder server-side save (Netlify Function/Blobs) + video streaming from Wasabi bucket
 
 ## How to run
 ```bash

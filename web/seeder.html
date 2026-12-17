@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Film Studio — Web Seeder</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  #seedTools button { margin:2px; }
+  #tagTools button { margin:2px; }
+</style>
+</head>
+<body>
+<main id="m"></main>
+<script src="app.js"></script>
+<script>
+const params = new URLSearchParams(location.search);
+loadManifest().then(mf => {
+  const clipId = params.get("clip") || mf.clips[0].id;
+  const clip = mf.clips.find(c => c.id === clipId) || mf.clips[0];
+  const teamNames = mf.team_names || {};
+
+  document.getElementById("m").innerHTML = navBar("seeder") + `<main>
+  <h1>Web Seeder — ${clip.title}</h1>
+  <p class="muted">Pick a label, click the video to place it (drag for bench/ignore areas).
+  Use the slider or ,/. keys to scrub frames. Event tags stamp the current frame.
+  Seeds save to this browser automatically and can be downloaded as JSON.</p>
+  <div class="grid" style="grid-template-columns: 2fr 1fr;">
+    <div>
+      <div id="seederWrap">
+        <video id="vid" controls preload="auto" src="${clip.raw_video}"></video>
+        <canvas id="seederCanvas"></canvas>
+      </div>
+      <div style="margin-top:8px">
+        <input type="range" id="scrub" min="0" max="1000" value="0">
+        <span class="muted" id="frameLabel">frame 0</span>
+        <button id="prevF">-1f</button><button id="nextF">+1f</button>
+      </div>
+      <div id="seedTools" style="margin-top:8px"></div>
+      <div id="tagTools" style="margin-top:8px"></div>
+      <p style="margin-top:10px">
+        <button id="saveBtn">Save seeds (browser)</button>
+        <button id="downloadBtn">Download seeds JSON</button>
+        <button id="clearBtn">Clear</button>
+      </p>
+    </div>
+    <div>
+      <h2>Seeds</h2>
+      <div id="seedList"></div>
+    </div>
+  </div></main>`;
+
+  const vid = document.getElementById("vid");
+  const canvas = document.getElementById("seederCanvas");
+  const ctx = canvas.getContext("2d");
+  const wrap = document.getElementById("seederWrap");
+  const scrub = document.getElementById("scrub");
+  const frameLabel = document.getElementById("frameLabel");
+  const listEl = document.getElementById("seedList");
+  const toolsEl = document.getElementById("seedTools");
+  const tagEl = document.getElementById("tagTools");
+
+  let activeLabel = mf.labels[0];
+  let seeds = JSON.parse(localStorage.getItem("seeds_" + clip.id) || '{"points":[],"areas":[],"events":[]}');
+  let dragStart = null;
+
+  const COLORS = {ball:"#ff8c00", rim:"#00ff00", referee:"#ffc800", goal:"#00ff00",
+    our_player:"#2828dc", their_player:"#dc7828", coach:"#c800c8", batter:"#2828dc",
+    pitcher:"#dc7828", umpire:"#ffc800", court_point:"#ff00ff", field_point:"#ff00ff",
+    bench:"#00ffff", ignore:"#3c3c3c"};
+  const AREA_LABELS = new Set(["bench", "ignore"]);
+
+  mf.labels.forEach(l => {
+    const b = document.createElement("button");
+    b.textContent = l; b.dataset.label = l;
+    if (l === activeLabel) b.classList.add("active");
+    b.onclick = () => { activeLabel = l; [...toolsEl.children].forEach(x => x.classList.toggle("active", x.dataset.label === l)); };
+    toolsEl.appendChild(b);
+  });
+  mf.event_tags.forEach(t => {
+    const b = document.createElement("button");
+    b.textContent = "tag: " + t; b.className = "tagbtn";
+    b.onclick = () => { seeds.events.push({type: t, frame: curFrame()}); render(); save(); };
+    tagEl.appendChild(b);
+  });
+
+  function curFrame() { return Math.round(vid.currentTime * (vid.duration ? (parseInt(scrub.max)/vid.duration) : 30)) ; }
+  function frameOf() { return Math.round(vid.currentTime * 30); }
+
+  function resizeCanvas() {
+    canvas.width = vid.videoWidth; canvas.height = vid.videoHeight;
+    canvas.style.width = vid.clientWidth + "px"; canvas.style.height = vid.clientHeight + "px";
+    draw();
+  }
+  vid.addEventListener("loadedmetadata", () => { resizeCanvas(); scrub.max = Math.round(vid.duration * 30); });
+  window.addEventListener("resize", resizeCanvas);
+  vid.addEventListener("seeked", () => { scrub.value = frameOf(); frameLabel.textContent = "frame " + frameOf(); draw(); });
+  scrub.addEventListener("input", () => { vid.currentTime = scrub.value / 30; });
+  document.getElementById("prevF").onclick = () => vid.currentTime -= 1/30;
+  document.getElementById("nextF").onclick = () => vid.currentTime += 1/30;
+  document.addEventListener("keydown", e => {
+    if (e.key === ",") vid.currentTime -= 10/30;
+    if (e.key === ".") vid.currentTime += 10/30;
+  });
+
+  function toVideoCoords(e) {
+    const r = canvas.getBoundingClientRect();
+    return [(e.clientX - r.left) * canvas.width / r.width, (e.clientY - r.top) * canvas.height / r.height];
+  }
+  canvas.addEventListener("mousedown", e => { dragStart = toVideoCoords(e); });
+  canvas.addEventListener("mouseup", e => {
+    const [x, y] = toVideoCoords(e);
+    const f = frameOf();
+    if (AREA_LABELS.has(activeLabel) && dragStart && Math.abs(x - dragStart[0]) > 8 && Math.abs(y - dragStart[1]) > 8) {
+      seeds.areas.push({label: activeLabel, frame: f, rect: [Math.min(dragStart[0],x), Math.min(dragStart[1],y), Math.max(dragStart[0],x), Math.max(dragStart[1],y)]});
+    } else {
+      seeds.points.push({label: activeLabel, frame: f, x, y, note: ""});
+    }
+    dragStart = null; render(); save();
+  });
+
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const f = frameOf();
+    seeds.areas.filter(a => a.frame === f).forEach(a => {
+      ctx.strokeStyle = COLORS[a.label] || "#fff"; ctx.lineWidth = 2;
+      ctx.strokeRect(a.rect[0], a.rect[1], a.rect[2]-a.rect[0], a.rect[3]-a.rect[1]);
+      ctx.fillStyle = ctx.strokeStyle; ctx.fillText(a.label + " f" + a.frame, a.rect[0]+4, a.rect[1]+16);
+    });
+    seeds.points.filter(p => p.frame === f).forEach(p => {
+      ctx.fillStyle = COLORS[p.label] || "#fff";
+      ctx.beginPath(); ctx.arc(p.x, p.y, 7, 0, 7); ctx.fill();
+      ctx.fillText(p.label + " f" + p.frame, p.x + 10, p.y - 8);
+    });
+  }
+  setInterval(draw, 200);
+
+  function render() {
+    listEl.innerHTML = "";
+    [...seeds.points.map((p,i)=>({k:"point",i,...p})), ...seeds.areas.map((a,i)=>({k:"area",i,...a})),
+     ...seeds.events.map((e,i)=>({k:"event",i,...e}))].forEach(s => {
+      const d = document.createElement("div");
+      d.textContent = s.k === "point" ? `P${s.i} ${s.label} f${s.frame} @(${s.x.toFixed(0)},${s.y.toFixed(0)})`
+        : s.k === "area" ? `A${s.i} ${s.label} rect f${s.frame}` : `E${s.i} TAG ${s.type} f${s.frame}`;
+      d.onclick = () => { seeds[s.k + "s"].splice(s.i, 1); render(); save(); };
+      listEl.appendChild(d);
+    });
+  }
+  function save() { localStorage.setItem("seeds_" + clip.id, JSON.stringify(seeds)); }
+  document.getElementById("saveBtn").onclick = save;
+  document.getElementById("downloadBtn").onclick = () => {
+    const blob = new Blob([JSON.stringify({video: clip.title, width: vid.videoWidth, height: vid.videoHeight, team_names: teamNames, ...seeds}, null, 2)], {type: "application/json"});
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = clip.id + ".seeds.json"; a.click();
+  };
+  document.getElementById("clearBtn").onclick = () => { seeds = {points: [], areas: [], events: []}; render(); save(); };
+  render();
+});
+</script>
+</body>
+</html>

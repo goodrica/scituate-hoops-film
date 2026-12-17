@@ -78,6 +78,21 @@ Outputs land in `outputs/`:
 - `shots.csv` — every shot with court coordinates (feet)
 - `events.json` / `stats.json` — raw event stream and aggregated stats
 
+## Web app (Netlify)
+
+`web/` is a static site with three pages sharing `assets/manifest.json` (built by
+`python data/build_web_manifest.py`):
+
+- `index.html` — Home: clip cards with annotated videos
+- `stats.html` — online **Stats**: team tables (FG/3PT/REB/TO/STL/possessions/no-shot TOs),
+  shot chart, heatmap, event log, human tags per clip/game
+- `seeder.html` — **Web Seeder**: play a clip, pick a label, click/drag to seed
+  (points + bench/ignore areas), stamp event tags at the current frame, scrub with the
+  slider or ,/. keys; seeds persist in browser localStorage and download as
+  `<clip>.seeds.json` (same format the desktop seeder + pipeline consume)
+
+Deploy: `cd web && npx netlify-cli deploy --prod --dir .`
+
 ## Short clips vs. full games
 
 - 20–40s clips in `data/`: run the pipeline directly as above.
