@@ -2,6 +2,8 @@ models/
 outputs/
 data/*.mp4
 data/*.jpg
+data/full_games/
+data/chunks/
 web/assets/
 .netlify/
 __pycache__/

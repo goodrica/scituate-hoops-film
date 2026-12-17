@@ -70,12 +70,26 @@ Outputs land in `outputs/`:
 - `shots.csv` — every shot with court coordinates (feet)
 - `events.json` / `stats.json` — raw event stream and aggregated stats
 
-## Short clips vs. long games
+## Short clips vs. full games
 
-- 20–40s clips: run locally on CPU as above (a few minutes per clip).
-- Full games: use `processing.frame_stride` in `configs/default.yaml` to run
-  detection every Nth frame, or run the same code on a Hugging Face GPU sandbox
-  (`hf_sandbox` with the model repo mounted as a volume) for GPU speed.
+- 20–40s clips in `data/`: run the pipeline directly as above.
+- **Full games (automatic chunking)**: drop the large video into `data/full_games/`
+  and run `run_chunker.bat` (or `python -m src.chunker --watch data/full_games`).
+  The chunker detects scene cuts (camera moves) and splits at a max chunk length
+  (default 120s), writing `data/chunks/<game>/chunk_XXX.mp4` plus a `manifest.json`
+  with each chunk's absolute frame range. If you seed the full game once
+  (`data/full_games/<game>.seeds.json`), per-chunk seed files are generated
+  automatically with frame indices translated. Then analyze every chunk:
+
+  ```bash
+  for %c in (data\chunks\<game>\chunk_*.mp4) do python -m src.pipeline --video %c --seeds %~nc.seeds.json --out outputs\<game>_%~nc
+  python -m src.game_summary --chunks data/chunks/<game> --out outputs/<game>_summary
+  ```
+
+  `game_summary` merges all chunk outputs into one game-level `stats.json`,
+  `events.json` (absolute frames), shot chart and heatmap.
+- For very long games, also set `processing.frame_stride` (e.g. 2) or run the
+  pipeline on a Hugging Face GPU sandbox for speed.
 
 ## How it works
 

@@ -22,7 +22,8 @@ video — shot chart, shot %, rebounds, turnovers, heatmap.
 - [ ] Filter glitch-speed false-positive shots (clip1 f989, clip2 f1191)
 - [ ] Jersey-number OCR (PARSeq) so stats attach to player numbers
 - [ ] Use exported human tags to fine-tune an event-classification model for future runs
-- [ ] Full-game support: frame stride locally, HF GPU sandbox for long videos, scene-cut handling
+- [x] Full-game support: auto-chunker (data/full_games -> scene-cut chunks), per-chunk seed translation, game_summary merge — done 2026-12-14
+- [ ] HF GPU sandbox for long games (speed), optional frame stride
 - [ ] Web-based seeder (browser) on the Netlify site so collaborators can seed without Python
 
 ## How to run
