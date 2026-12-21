@@ -21,7 +21,9 @@ video — shot chart, shot %, rebounds, turnovers, heatmap.
 
 ## Multi-sport (see MULTISPORT_PLAN.md)
 - [x] Phase 1: launcher sport-picker (Basketball/Soccer/Baseball) + per-sport configs — done 2026-12-17
-- [ ] Phase 2: Soccer — pitch diagram, goal/ball model, shots-on-goal/foul events
+- [~] Phase 2: Soccer — STAGED 2026-12-17: tabbed launcher, pitch diagram (src/field.py), dual HF models
+      (yolo11 players+refs, yolov9 ball), pipeline --sport, seeded goal anchor; TODO: verify on real broadcast
+      soccer footage, shots-on-goal/foul events, pitch heatmap
 - [ ] Phase 3: Baseball — diamond diagram, pitch/hit/out events, scoreboard OCR
 - [ ] Per-sport HF model registry with download-on-first-run
 

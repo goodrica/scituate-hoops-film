@@ -40,8 +40,16 @@ def _pass_motion(video: str) -> CameraMotion:
 
 
 def run(video: str, config_path: str, seeds_path: str | None, stride_override: int | None = None,
-        out_override: str | None = None):
+        out_override: str | None = None, sport: str = "basketball"):
     cfg = yaml.safe_load(Path(config_path).read_text())
+    sport_cfg_path = Path(__file__).parent.parent / "configs" / "sports" / f"{sport}.yaml"
+    sport_cfg = yaml.safe_load(sport_cfg_path.read_text()) if sport_cfg_path.exists() else {}
+    if sport_cfg.get("model"):
+        cfg["model"].update({k: v for k, v in sport_cfg["model"].items() if k in ("weights", "conf_threshold", "imgsz")})
+        cfg["model"]["ball_weights"] = sport_cfg["model"].get("ball_weights")
+        cfg["model"]["class_ids"] = sport_cfg["model"].get("class_ids")
+    if sport_cfg.get("field"):
+        cfg["field"] = sport_cfg["field"]
     seeds = load_seeds(seeds_path)
     out_dir = Path(out_override or cfg["output"]["dir"])
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -80,7 +88,8 @@ def run(video: str, config_path: str, seeds_path: str | None, stride_override: i
         seeds["ball"] = [ball_seed["x"] - 15, ball_seed["y"] - 15,
                          ball_seed["x"] + 15, ball_seed["y"] + 15]
 
-    det = Detector(cfg["model"]["weights"], cfg["model"]["conf_threshold"], cfg["model"]["imgsz"])
+    det = Detector(cfg["model"]["weights"], cfg["model"]["conf_threshold"], cfg["model"]["imgsz"],
+                   ball_weights=cfg["model"].get("ball_weights"), class_ids=cfg["model"].get("class_ids"))
     ev = EventDetector(cfg["possession"]["hold_distance_px"], cfg["possession"]["loose_buffer"],
                        cfg["events"]["shot_distance_px"], cfg["events"]["min_release_speed"])
 
@@ -169,10 +178,11 @@ def run(video: str, config_path: str, seeds_path: str | None, stride_override: i
             if sh.get("team") is not None:
                 sh["team"] = team_names.get(str(sh["team"]), sh["team"])
     write_outputs(stats, all_events, out_dir)
+    field = cfg.get("field", {"type": "court", "width_ft": cfg["court"]["width_ft"], "height_ft": cfg["court"]["height_ft"]})
     if cfg["output"]["shot_chart"]:
-        cv2.imwrite(str(out_dir / "shot_chart.png"), shot_chart(stats, cfg["court"]["width_ft"], cfg["court"]["height_ft"]))
+        cv2.imwrite(str(out_dir / "shot_chart.png"), shot_chart(stats, field=field))
     if cfg["output"]["heatmap"]:
-        cv2.imwrite(str(out_dir / "heatmap.png"), heatmap(ball_court_pts, cfg["court"]["width_ft"], cfg["court"]["height_ft"]))
+        cv2.imwrite(str(out_dir / "heatmap.png"), heatmap(ball_court_pts, field=field))
     print(json.dumps(stats["teams"], indent=2))
     print(f"outputs -> {out_dir} (events: {len(all_events)})")
 
@@ -184,5 +194,6 @@ if __name__ == "__main__":
     ap.add_argument("--seeds", default=None)
     ap.add_argument("--stride", type=int, default=None, help="process every Nth frame")
     ap.add_argument("--out", default=None, help="output directory override")
+    ap.add_argument("--sport", default="basketball", choices=["basketball", "soccer", "baseball"])
     a = ap.parse_args()
-    run(a.video, a.config, a.seeds, a.stride, a.out)
+    run(a.video, a.config, a.seeds, a.stride, a.out, a.sport)

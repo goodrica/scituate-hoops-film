@@ -65,25 +65,41 @@ def load_seeds(path: str | Path | None) -> dict:
 
 
 class Detector:
-    def __init__(self, weights: str, conf: float = 0.35, imgsz: int = 704):
+    def __init__(self, weights: str, conf: float = 0.35, imgsz: int = 704, ball_weights: str | None = None,
+                 class_ids: dict | None = None):
         self.model = YOLO(weights)
+        self.ball_model = YOLO(ball_weights) if ball_weights else None
         self.conf = conf
         self.imgsz = imgsz
-        self.names = self.model.names  # {0: 'basketball', 1: 'basketball hoop', 2: 'player', 3: 'referee'} (E-BARD)
-        self.tracker = sv.ByteTrack()
-        self.ball_tracker = sv.ByteTrack()
+        self.names = self.model.names
+        if class_ids is None:
+            # derive from names: E-BARD layout {0: basketball, 1: hoop, 2: player, 3: referee}
+            class_ids = {
+                "ball": next(c for c, n in self.names.items() if n.lower() == "basketball"),
+                "hoop": next(c for c, n in self.names.items() if "hoop" in n.lower()),
+                "player": next(c for c, n in self.names.items() if "player" in n.lower()),
+                "ref": next(c for c, n in self.names.items() if "ref" in n.lower()),
+            }
+        self.class_ids = class_ids  # {"ball": id, "hoop": id|None, "player": id, "ref": id}
+        thr = max(0.05, min(0.3, conf))
+        self.tracker = sv.ByteTrack(track_activation_threshold=thr, minimum_matching_threshold=0.8,
+                                    lost_track_buffer=30, frame_rate=30)
+        self.ball_tracker = sv.ByteTrack(track_activation_threshold=thr, minimum_matching_threshold=0.8,
+                                         lost_track_buffer=30, frame_rate=30)
         self._ball_id: int | None = None
-
-    def _class_id(self, name_fragment: str) -> int:
-        for cid, cname in self.names.items():
-            if name_fragment.lower() in cname.lower():
-                return cid
-        raise KeyError(f"class containing '{name_fragment}' not found in {self.names}")
 
     def detect(self, frame: np.ndarray, frame_idx: int, seeds: dict | None = None,
                ignore_areas: list | None = None, hoop_points: list | None = None) -> FrameDetections:
         results = self.model.predict(frame, conf=self.conf, imgsz=self.imgsz, verbose=False)[0]
         det = sv.Detections.from_ultralytics(results)
+
+        # secondary model (e.g. soccer ball detector): merge its detections as the ball class
+        if self.ball_model is not None:
+            bres = self.ball_model.predict(frame, conf=self.conf, imgsz=self.imgsz, verbose=False)[0]
+            bdet = sv.Detections.from_ultralytics(bres)
+            if len(bdet):
+                bdet.class_id = np.full(len(bdet), self.class_ids["ball"], dtype=int)
+                det = sv.Detections.merge([det, bdet])
 
         if ignore_areas:
             keep = []
@@ -94,13 +110,10 @@ class Detector:
                     keep.append(i)
             det = det[keep] if keep else sv.Detections.empty()
 
-        ball_cls = self._class_id("basketball")
-        hoop_cls = self._class_id("hoop")
-        player_cls = self._class_id("player")
-        ref_cls = self._class_id("referee")
-        # 'basketball hoop' contains 'basketball' too, so pick exact-ish matches first
-        ball_cls = next(c for c, n in self.names.items() if n.lower() == "basketball")
-        hoop_cls = next(c for c, n in self.names.items() if "hoop" in n.lower())
+        ball_cls = self.class_ids["ball"]
+        hoop_cls = self.class_ids.get("hoop")
+        player_cls = self.class_ids["player"]
+        ref_cls = self.class_ids["ref"]
 
         players = sv.Detections.empty()
         ball = sv.Detections.empty()

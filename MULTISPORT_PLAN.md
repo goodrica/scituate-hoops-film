@@ -22,9 +22,13 @@ src/court.py (basketball court) -> src/field.py (generic: court/field/rink drawi
 - [x] `seeder_app.py --sport` loads labels/landmarks from the sport config
 - [x] Basketball pipeline unchanged (defaults to basketball config)
 
-### Phase 2 — Soccer
-- [ ] Field diagram (105x68m pitch, goals, penalty box) in `src/field.py`
-- [ ] Detection model: HF soccer ball/player/goal detector (or fine-tune E-BARD-style on soccer footage)
+### Phase 2 — Soccer (staged 2026-12-17)
+- [x] Field diagram (105x68m pitch, goals, boxes, arcs) in `src/field.py`
+- [x] Detection: `izzicooki/yolo11-soccer-player-detection` (player, referee) + `acatorcini/yolov9-soccer-ball` (ball),
+      merged in `src/detection.py` via `ball_weights`; goal is seed-anchored; class map per sport in config
+- [x] Tabbed launcher (Basketball/Soccer/Baseball) — basketball path untouched (regression-tested)
+- [x] `pipeline --sport soccer` reads `configs/sports/soccer.yaml`
+- [ ] Verify on real broadcast soccer footage; tune conf/imgsz
 - [ ] Events: shots on goal, goals, fouls, offsides (later), possession by third
 - [ ] Heatmap on the soccer pitch; pass network later
 

@@ -13,4 +13,9 @@ event_tags: [goal, shot_on_target, foul, yellow_card, red_card, offside, corner,
 landmarks: [corner_tl, corner_tr, corner_bl, corner_br, half_tl, half_tr,
             box_tl, box_tr, box_bl, box_br, penalty_spot_left, penalty_spot_right, center]
 field: { type: pitch, length_m: 105.0, width_m: 68.0 }
-model: { weights: models/soccer/yolov8n_soccer.pt, conf_threshold: 0.25, imgsz: 640 }  # download on first run
+model:
+  weights: models/soccer/best.pt            # izzicooki/yolo11-soccer-player-detection (player, referee)
+  ball_weights: models/soccer/v9b_best.pt    # acatorcini/yolov9-soccer-ball (ball)
+  class_ids: { ball: 99, hoop: null, player: 0, ref: 1 }  # goal is seeded, not detected
+  conf_threshold: 0.25
+  imgsz: 640

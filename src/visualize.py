@@ -5,6 +5,13 @@ import cv2
 import numpy as np
 
 from .court import draw_court
+from .field import draw_field
+
+
+def _field_img(field: dict | None):
+    if field and field.get("type") in ("pitch", "diamond"):
+        return draw_field(field["type"], **{k: v for k, v in field.items() if k != "type"})
+    return draw_court()
 
 
 def annotate_frame(frame, det, events_this_frame, teams: dict[int, int]):
@@ -28,14 +35,15 @@ def annotate_frame(frame, det, events_this_frame, teams: dict[int, int]):
     return out
 
 
-def shot_chart(stats: dict, width_ft=94.0, height_ft=50.0, px_per_ft=12.0) -> np.ndarray:
-    """Court diagram with shot locations: green circle = make, red X = miss."""
-    img = draw_court(width_ft, height_ft, px_per_ft)
+def shot_chart(stats: dict, field: dict | None = None, px_per_unit: float = 12.0) -> np.ndarray:
+    """Field diagram with shot locations: green circle = make, red X = miss."""
+    img = _field_img(field)
+    scale = img.shape[1] / (field.get("length_m", field.get("width_ft", 94.0)) if field else 94.0)
     for sh in stats["shots"]:
         if not sh.get("court_xy"):
             continue
         x, y = sh["court_xy"]
-        pt = (int(x * px_per_ft), int(y * px_per_ft))
+        pt = (int(x * scale), int(y * scale))
         if sh["result"] == "make":
             cv2.circle(img, pt, 10, (0, 160, 0), 3)
             cv2.circle(img, pt, 4, (0, 200, 0), -1)
@@ -53,16 +61,19 @@ def shot_chart(stats: dict, width_ft=94.0, height_ft=50.0, px_per_ft=12.0) -> np
     return img
 
 
-def heatmap(ball_court_pts: list, width_ft=94.0, height_ft=50.0, px_per_ft=12.0) -> np.ndarray:
-    court = draw_court(width_ft, height_ft, px_per_ft)
+def heatmap(ball_court_pts: list, field: dict | None = None) -> np.ndarray:
+    court = _field_img(field)
     h, w = court.shape[:2]
+    unit_w = field.get("length_m", field.get("width_ft", 94.0)) if field else 94.0
+    unit_h = field.get("width_m", field.get("height_ft", 50.0)) if field else 50.0
+    sx, sy = w / unit_w, h / unit_h
     acc = np.zeros((h, w), np.float32)
     for x, y in ball_court_pts:
-        if 0 <= x <= width_ft and 0 <= y <= height_ft:
-            acc[int(y * px_per_ft), int(x * px_per_ft)] += 1.0
+        if 0 <= x <= unit_w and 0 <= y <= unit_h:
+            acc[int(y * sy), int(x * sx)] += 1.0
     if acc.max() > 0:
         acc = acc / acc.max()
-    acc = cv2.GaussianBlur(acc, (0, 0), px_per_ft * 1.5)
+    acc = cv2.GaussianBlur(acc, (0, 0), min(sx, sy) * 1.5)
     if acc.max() > 0:
         acc = acc / acc.max()
     heat = cv2.applyColorMap((acc * 255).astype(np.uint8), cv2.COLORMAP_JET)
