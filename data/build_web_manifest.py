@@ -58,18 +58,20 @@ manifest = {
 (assets / "manifest.json").write_text(json.dumps(manifest, indent=2))
 print("manifest written:", len(clips), "clips")
 
-# Baseball section: its own manifest folder, labels/event tags from baseball.yaml.
-# Clips are discovered from web/assets/baseball/ raw videos when present.
-bb_dir = assets / "baseball"
-bb_dir.mkdir(parents=True, exist_ok=True)
-bb_cfg = sport_config("baseball")
-bb_raws = sorted(p.stem for p in bb_dir.glob("raw_bbclip*.mp4"))
-bb_manifest = {
-    "sport": "baseball",
-    "team_names": {"0": "Scituate", "1": "Opponent"},
-    "labels": list(bb_cfg.get("labels", {})),
-    "event_tags": bb_cfg.get("event_tags", []),
-    "clips": sport_clip_entries("bbclip", bb_raws),
-}
-(bb_dir / "manifest.json").write_text(json.dumps(bb_manifest, indent=2))
-print("baseball manifest written:", len(bb_manifest["clips"]), "clips")
+# Per-sport sections: each non-basketball sport gets its own manifest folder with
+# labels/event tags from its config; clips are discovered from raw videos when present.
+for sport in ("soccer", "baseball"):
+    sport_dir = assets / sport
+    sport_dir.mkdir(parents=True, exist_ok=True)
+    cfg = sport_config(sport)
+    prefix = "soclip" if sport == "soccer" else "bbclip"
+    raws = sorted(p.stem for p in sport_dir.glob(f"raw_{prefix}*.mp4"))
+    manifest = {
+        "sport": sport,
+        "team_names": {"0": "Scituate", "1": "Opponent"},
+        "labels": list(cfg.get("labels", {})),
+        "event_tags": cfg.get("event_tags", []),
+        "clips": sport_clip_entries(prefix, raws),
+    }
+    (sport_dir / "manifest.json").write_text(json.dumps(manifest, indent=2))
+    print(f"{sport} manifest written:", len(manifest["clips"]), "clips")

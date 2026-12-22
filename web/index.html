@@ -21,7 +21,8 @@ loadManifest().then(mf => {
   <div class="grid" id="cards"></div></main>`;
   const sections = document.getElementById("sections");
   [["Basketball", "index.html", "Shots, rebounds, turnovers, heatmap (this section)"],
-   ["Baseball", "baseball.html", "Separate baseball section: diamond chart, pitches, hits, outs"]
+   ["Soccer", "sport.html?sport=soccer", "Separate soccer section: pitch map, shots on goal, fouls"],
+   ["Baseball", "sport.html?sport=baseball", "Separate baseball section: diamond chart, pitches, hits, outs"]
   ].forEach(([name, href, desc]) => {
     const el = document.createElement("div");
     el.className = "card";

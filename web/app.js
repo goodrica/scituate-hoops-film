@@ -14,7 +14,8 @@ function navBar(active) {
     <a href="index.html" class="${active==='home'?'active':''}">Home</a>
     <a href="stats.html" class="${active==='stats'?'active':''}">Stats</a>
     <a href="seeder.html" class="${active==='seeder'?'active':''}">Web Seeder</a>
-    <a href="baseball.html" class="${active==='baseball'?'active':''}">Baseball</a></nav>`;
+    <a href="sport.html?sport=soccer" class="${active==='soccer'?'active':''}">Soccer</a>
+    <a href="sport.html?sport=baseball" class="${active==='baseball'?'active':''}">Baseball</a></nav>`;
 }
 
 function statsTable(stats, teamNames) {

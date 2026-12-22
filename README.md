@@ -1,8 +1,24 @@
-# Basketball Game-Film Analysis
+# Multi-Sport Game-Film Analysis (Basketball / Soccer / Baseball)
 
-Turns raw video of a basketball game into stats: shot chart, shot %, rebounds,
-turnovers/steals, and a ball heatmap on a court diagram. Built on open models
-from Hugging Face and open-source tooling.
+One program ("Film Studio") that turns raw game video into stats: shot/field chart,
+heatmap, event log, and per-team stats. **Basketball** is fully built out (shot chart,
+shot %, rebounds, turnovers/steals, ball heatmap on a court diagram); **soccer** and
+**baseball** engines are staged behind their own launcher tabs with per-sport configs,
+labels, event tags, and field diagrams. Built on open models from Hugging Face and
+open-source tooling.
+
+## Sports (master program)
+
+`launcher.py` (via `basketball_film.bat`) opens with three tabs — Basketball, Soccer,
+Baseball. Each tab opens the seeder configured from `configs/sports/<sport>.yaml`, and
+the pipeline runs per sport:
+
+```bash
+python -m src.pipeline --video data/clip.mp4 --seeds data/clip.seeds.json --sport soccer
+```
+
+The web app has a section per sport: basketball on the home/stats/seeder pages, soccer
+and baseball at `sport.html?sport=soccer` / `sport.html?sport=baseball`.
 
 ## What it leverages (already-built pieces)
 
