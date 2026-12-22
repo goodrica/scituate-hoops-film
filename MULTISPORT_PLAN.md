@@ -33,7 +33,9 @@ src/court.py (basketball court) -> src/field.py (generic: court/field/rink drawi
 - [ ] Heatmap on the soccer pitch; pass network later
 
 ### Phase 3 — Baseball
-- [ ] Diamond diagram (90ft bases, mound) in `src/field.py`
+- [x] Diamond diagram (90ft bases, mound) in `src/field.py`
+- [x] Separate Baseball section in the web app: `web/baseball.html` + nav link + home-page section card,
+      per-sport manifest `web/assets/baseball/manifest.json` built from `configs/sports/baseball.yaml`
 - [ ] Detection: ball, players, umpire, bases; batter/pitcher roles from seeded positions
 - [ ] Events: pitches (strikes/balls), hits, outs, errors, stolen bases
 - [ ] Scoreboard reading (PARSeq OCR on the score bug) to align with innings

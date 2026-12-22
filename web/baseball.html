@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Film Studio — Baseball</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="m"></main>
+<script src="app.js"></script>
+<script>
+const params = new URLSearchParams(location.search);
+loadSportManifest("baseball").then(async mf => {
+  const clipId = params.get("clip");
+  const clips = clipId ? mf.clips.filter(c => c.id === clipId) : mf.clips;
+  let html = navBar("baseball") + `<main>
+  <h1>Baseball Film Studio</h1>
+  <p class="muted">Separate baseball section: drop footage &rarr; auto-chunk &rarr; seed in the GUI
+  (ball, pitcher, batter, umpire, bases, mound) &rarr; run pipeline &rarr; diamond chart, heatmap,
+  event log (pitches, hits, outs, errors, stolen bases).
+  Teams: <b>${mf.team_names["0"]}</b> vs <b>${mf.team_names["1"]}</b>.</p>`;
+  if (!clips.length) {
+    html += `<div class="card"><h2>No baseball clips yet</h2>
+      <p class="muted">Drop full-game baseball footage into <code>data/full_games</code> and use the
+      Baseball tab in the Film Studio launcher — chunks, seeds, pipeline, and web assets land here.</p></div>`;
+  }
+  for (const c of clips) {
+    const [stats, events] = await Promise.all([
+      fetch(c.stats).then(r => r.json()).catch(() => ({})),
+      fetch(c.events).then(r => r.json()).catch(() => []),
+    ]);
+    const tags = stats.tags && Object.keys(stats.tags).length
+      ? `<p class="muted">Human tags: ${Object.entries(stats.tags).map(([k,v])=>`${k} x${v}`).join(", ")}</p>` : "";
+    html += `<div class="card"><h2>${c.title}</h2>
+      <div class="grid">
+        <div>${sportStatsTable(stats, mf.team_names)}${tags}
+          <div class="events">${eventLog(events)}</div></div>
+        <div><video controls preload="metadata" src="${c.annotated_video}"></video>
+             <img class="chart" src="${c.shot_chart}" alt="diamond chart">
+             <img class="chart" src="${c.heatmap}" alt="heatmap" style="margin-top:10px"></div>
+      </div></div>`;
+  }
+  document.getElementById("m").innerHTML = html + "</main>";
+});
+</script>
+</body>
+</html>

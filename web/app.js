@@ -4,11 +4,17 @@ async function loadManifest() {
   return r.json();
 }
 
+async function loadSportManifest(sport) {
+  const r = await fetch(`assets/${sport}/manifest.json`);
+  return r.json();
+}
+
 function navBar(active) {
   return `<nav><span class="brand">Film Studio</span>
     <a href="index.html" class="${active==='home'?'active':''}">Home</a>
     <a href="stats.html" class="${active==='stats'?'active':''}">Stats</a>
-    <a href="seeder.html" class="${active==='seeder'?'active':''}">Web Seeder</a></nav>`;
+    <a href="seeder.html" class="${active==='seeder'?'active':''}">Web Seeder</a>
+    <a href="baseball.html" class="${active==='baseball'?'active':''}">Baseball</a></nav>`;
 }
 
 function statsTable(stats, teamNames) {
@@ -20,6 +26,18 @@ function statsTable(stats, teamNames) {
   }).join("");
   return `<table><tr><th>Team</th><th>FG</th><th>FG%</th><th>3PT</th><th>Off reb</th><th>Def reb</th>
     <th>TO</th><th>Stl</th><th>Poss</th><th>No-shot TO</th></tr>${rows}</table>`;
+}
+
+function sportStatsTable(stats, teamNames) {
+  const teams = Object.entries(stats.teams || {});
+  if (!teams.length) return '<p class="muted">no team stats yet</p>';
+  const keys = [...new Set(teams.flatMap(([, s]) => Object.keys(s).filter(k => typeof s[k] === "number")))];
+  if (!keys.length) return '<p class="muted">no team stats yet</p>';
+  const rows = teams.map(([team, s]) => {
+    const t = (teamNames && teamNames[team]) || team;
+    return `<tr><td>${t}</td>${keys.map(k => `<td>${s[k] ?? "—"}</td>`).join("")}</tr>`;
+  }).join("");
+  return `<table><tr><th>Team</th>${keys.map(k => `<th>${k}</th>`).join("")}</tr>${rows}</table>`;
 }
 
 function eventLog(events) {
