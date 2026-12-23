@@ -42,6 +42,12 @@ src/court.py (basketball court) -> src/field.py (generic: court/field/rink drawi
 - [x] Diamond diagram (90ft bases, mound) in `src/field.py`
 - [x] Separate web sections per sport: `web/sport.html?sport=<sport>` + nav links + home-page section
       cards; per-sport manifests `web/assets/<sport>/manifest.json` built from each sport's yaml
+- [x] Baseball graphics in `src/baseball_viz.py`: full diamond diagram, hit heatmap over time
+      (blue=early, red=late), estimated pitch chart (ball outside / strike down the middle /
+      swinging strike, catcher's-eye strike zone), pitching stats card, and a "ball eye"
+      tracking inset on the annotated video. Pipeline writes pitch_chart.png / hit_heatmap.png /
+      pitching_stats.png for `--sport baseball`; web baseball section shows them per clip.
+      Test: `python data/test_baseball_viz.py`
 - [ ] Detection: ball, players, umpire, bases; batter/pitcher roles from seeded positions
 - [ ] Events: pitches (strikes/balls), hits, outs, errors, stolen bases
 - [ ] Scoreboard reading (PARSeq OCR on the score bug) to align with innings

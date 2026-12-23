@@ -12,10 +12,10 @@ assets = ROOT / "web" / "assets"
 assets.mkdir(parents=True, exist_ok=True)
 
 
-def sport_clip_entries(prefix: str, srcs: list[str]) -> list[dict]:
+def sport_clip_entries(prefix: str, srcs: list[str], sport: str = "") -> list[dict]:
     clips = []
     for i, src in enumerate(srcs, start=1):
-        clips.append({
+        entry = {
             "id": f"{prefix}{i}",
             "title": f"Clip {i} — {src}.mp4",
             "raw_video": f"assets/{prefix}/raw_{prefix}{i}.mp4",
@@ -24,7 +24,12 @@ def sport_clip_entries(prefix: str, srcs: list[str]) -> list[dict]:
             "heatmap": f"assets/{prefix}/{prefix}{i}_heatmap.png",
             "stats": f"assets/{prefix}/{prefix}{i}_stats.json",
             "events": f"assets/{prefix}/{prefix}{i}_events.json",
-        })
+        }
+        if sport == "baseball":  # baseball-only graphics from src/baseball_viz.py
+            entry["pitch_chart"] = f"assets/{prefix}/{prefix}{i}_pitch_chart.png"
+            entry["hit_heatmap"] = f"assets/{prefix}/{prefix}{i}_hit_heatmap.png"
+            entry["pitching_stats"] = f"assets/{prefix}/{prefix}{i}_pitching_stats.png"
+        clips.append(entry)
     return clips
 
 
@@ -71,7 +76,7 @@ for sport in ("soccer", "baseball"):
         "team_names": {"0": "Scituate", "1": "Opponent"},
         "labels": list(cfg.get("labels", {})),
         "event_tags": cfg.get("event_tags", []),
-        "clips": sport_clip_entries(prefix, raws),
+        "clips": sport_clip_entries(prefix, raws, sport),
     }
     (sport_dir / "manifest.json").write_text(json.dumps(manifest, indent=2))
     print(f"{sport} manifest written:", len(manifest["clips"]), "clips")
