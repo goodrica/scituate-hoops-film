@@ -48,6 +48,8 @@ src/court.py (basketball court) -> src/field.py (generic: court/field/rink drawi
       tracking inset on the annotated video. Pipeline writes pitch_chart.png / hit_heatmap.png /
       pitching_stats.png for `--sport baseball`; web baseball section shows them per clip.
       Test: `python data/test_baseball_viz.py`
+- [x] Estimated mph per pitch: ball flight segmented into pitch flights (60.5 ft mound-to-plate
+      / flight time), mph labeled on each pitch-chart dot and avg/max mph on the stats card
 - [ ] Detection: ball, players, umpire, bases; batter/pitcher roles from seeded positions
 - [ ] Events: pitches (strikes/balls), hits, outs, errors, stolen bases
 - [ ] Scoreboard reading (PARSeq OCR on the score bug) to align with innings

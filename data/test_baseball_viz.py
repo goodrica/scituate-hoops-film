@@ -8,8 +8,9 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
-from src.baseball_viz import (BallEye, collect_hits, collect_pitches, draw_diamond_full,
-                              hit_heatmap, pitch_chart, pitching_stats_card, summarize_pitching)
+from src.baseball_viz import (BallEye, attach_mph, collect_hits, collect_pitches,
+                              draw_diamond_full, estimate_mph, hit_heatmap, pitch_chart,
+                              pitch_flights, pitching_stats_card, summarize_pitching)
 
 
 class FakeEvent:
@@ -38,6 +39,24 @@ assert pitches[2]["result"] == "swinging_strike" and pitches[4]["approx"] is Tru
 summary = summarize_pitching(pitches)
 assert summary["pitches"] == 5 and summary["balls"] == 2
 assert summary["strikes"] == 3 and summary["swinging_strikes"] == 1 and summary["called_strikes"] == 2
+
+# mph estimation: 60.5 ft in 14 frames at 30 fps ~= 90 mph; 20 frames ~= 62 mph
+assert abs(estimate_mph(60.5, 14, 30.0) - 88.4) < 0.5
+assert abs(estimate_mph(60.5, 20, 30.0) - 61.9) < 0.5
+ball_history = [(f, 100.0 + f * 40, 400.0) for f in range(0, 15)] + \
+               [(f, 100.0 + (f - 30) * 40, 400.0) for f in range(30, 50)]
+flights = pitch_flights(ball_history)
+assert len(flights) == 2 and flights[0]["frames"] == 14 and flights[1]["frames"] == 19
+p2 = [dict(p) for p in pitches]
+p2[0]["frame"] = 14
+p2[1]["frame"] = 49
+attach_mph(p2, flights, 30.0)
+assert 85 < p2[0]["mph"] < 95 and 60 < p2[1]["mph"] < 68, p2
+s2 = summarize_pitching(p2)
+assert s2["avg_mph"] > 0 and s2["max_mph"] >= s2["avg_mph"]
+pitches = attach_mph(pitches, flights, 30.0)
+summary = summarize_pitching(pitches)
+assert summary["avg_mph"] > 0 and summary["max_mph"] >= summary["avg_mph"]
 
 hits = collect_hits(events, 1920, 1080)
 assert len(hits) == 2, hits

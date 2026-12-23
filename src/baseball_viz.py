@@ -26,6 +26,55 @@ PITCH_COLORS = {  # BGR
     "in_play": (0, 180, 0),
 }
 
+MOUND_TO_PLATE_FT = 60.5  # MLB distance from rubber to back of home plate
+FT_PER_S_TO_MPH = 0.681818
+
+
+def estimate_mph(distance_ft: float, frames: float, fps: float) -> float:
+    """Estimated pitch speed: distance over time. 60.5 ft mound-to-plate divided
+    by flight time (release -> plate crossing)."""
+    if frames <= 0 or fps <= 0:
+        return 0.0
+    return distance_ft / (frames / fps) * FT_PER_S_TO_MPH
+
+
+def pitch_flights(ball_history: list, gap: int = 5) -> list:
+    """Segment the ball track into pitch flights. ball_history: [(frame, cx, cy), ...].
+    A gap of > `gap` undetected frames starts a new pitch. Each flight returns
+    {release_frame, plate_frame, frames, mph} using mound-to-plate distance."""
+    flights = []
+    cur = []
+    for rec in ball_history:
+        if cur and rec[0] - cur[-1][0] > gap:
+            flights.append(cur)
+            cur = []
+        cur.append(rec)
+    if cur:
+        flights.append(cur)
+    out = []
+    for fl in flights:
+        if len(fl) < 2:
+            continue
+        release, plate = fl[0][0], fl[-1][0]
+        out.append({"release_frame": release, "plate_frame": plate,
+                    "frames": plate - release, "mph": estimate_mph(MOUND_TO_PLATE_FT, plate - release, 30.0)})
+    return out
+
+
+def attach_mph(pitches: list, flights: list, fps: float = 30.0) -> list:
+    """Attach an estimated mph to each pitch record by matching the pitch event frame
+    to the flight whose plate crossing is nearest (recompute mph at the real fps)."""
+    for p in pitches:
+        best = None
+        for fl in flights:
+            fl["mph"] = estimate_mph(MOUND_TO_PLATE_FT, fl["frames"], fps)
+            d = abs(fl["plate_frame"] - p.get("frame", -1))
+            if best is None or d < best[0]:
+                best = (d, fl)
+        if best is not None:
+            p["mph"] = round(best[1]["mph"], 1)
+    return pitches
+
 
 def draw_diamond_full(base_path_ft: float = 90.0, px_per_ft: float = 6.0) -> np.ndarray:
     """Top-down baseball field (BGR): grass, dirt infield, foul lines, bases,
@@ -153,6 +202,9 @@ def pitch_chart(pitches: list) -> np.ndarray:
         pt = P(p.get("x", 0.0), p.get("y", 2.5))
         cv2.circle(img, pt, 7, color, -1)
         cv2.circle(img, pt, 7, line, 1)
+        if p.get("mph"):
+            cv2.putText(img, f"{p['mph']:.0f}", (pt[0] + 9, pt[1] + 4),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.4, line, 1)
     # legend
     lx, ly = 12, 24
     for label, key in (("ball (outside)", "ball"), ("strike (down middle)", "strike"),
@@ -174,6 +226,8 @@ def pitching_stats_card(pitching: dict) -> np.ndarray:
         ("Swinging strikes", pitching.get("swinging_strikes", 0)),
         ("Called strikes", pitching.get("called_strikes", 0)),
         ("Strike%", f"{100 * pitching.get('strikes', 0) / max(1, pitching.get('pitches', 0)):.0f}%"),
+        ("Avg mph (est)", pitching.get("avg_mph", 0.0)),
+        ("Max mph (est)", pitching.get("max_mph", 0.0)),
         ("K (3 strikes)", pitching.get("k", 0)),
         ("BB (4 balls)", pitching.get("bb", 0)),
         ("Hits allowed", pitching.get("hits_allowed", 0)),
@@ -244,6 +298,9 @@ def summarize_pitching(pitches: list) -> dict:
             s["called_strikes"] += 1
             s["strikes"] += 1
     s["k"] = s["bb"] = s["hits_allowed"] = s["hr_allowed"] = 0  # needs AB context; tags fill these
+    speeds = [p["mph"] for p in pitches if p.get("mph")]
+    s["avg_mph"] = round(sum(speeds) / len(speeds), 1) if speeds else 0.0
+    s["max_mph"] = round(max(speeds), 1) if speeds else 0.0
     return s
 
 

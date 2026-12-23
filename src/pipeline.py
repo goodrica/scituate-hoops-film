@@ -18,8 +18,9 @@ import cv2
 import numpy as np
 import yaml
 
-from .baseball_viz import (BallEye, collect_hits, collect_pitches, hit_heatmap,
-                           pitch_chart, pitching_stats_card, summarize_pitching)
+from .baseball_viz import (BallEye, attach_mph, collect_hits, collect_pitches,
+                           hit_heatmap, pitch_chart, pitch_flights,
+                           pitching_stats_card, summarize_pitching)
 from .court import CourtMapper
 from .detection import Detector, load_seeds, player_torso_color
 from .events import Event, EventDetector
@@ -111,6 +112,7 @@ def run(video: str, config_path: str, seeds_path: str | None, stride_override: i
     color_buffer: dict[int, list] = {}
     teams: dict[int, int] = {}
     ball_court_pts: list[tuple[float, float]] = []
+    ball_history: list[tuple[int, float, float]] = []  # baseball: (frame, cx, cy) for mph estimates
     all_events = []
     while True:
         ok, frame = cap.read()
@@ -142,6 +144,9 @@ def run(video: str, config_path: str, seeds_path: str | None, stride_override: i
             new_events = ev.update(frame_idx, d.players, d.ball, d.hoop, teams, mapper)
             ev.tick_airborne()
             all_events.extend(new_events)
+            if d.ball:
+                bx1, by1, bx2, by2 = d.ball["box"]
+                ball_history.append((frame_idx, (bx1 + bx2) / 2, (by1 + by2) / 2))
             if d.ball and mapper.H is not None:
                 x1, y1, x2, y2 = d.ball["box"]
                 c = mapper.to_court(((x1 + x2) / 2, (y1 + y2) / 2))
@@ -190,7 +195,8 @@ def run(video: str, config_path: str, seeds_path: str | None, stride_override: i
     if cfg["output"]["heatmap"]:
         cv2.imwrite(str(out_dir / "heatmap.png"), heatmap(ball_court_pts, field=field))
     if sport == "baseball":
-        pitches = collect_pitches(all_events, width, height)
+        pitches = attach_mph(collect_pitches(all_events, width, height),
+                             pitch_flights(ball_history), fps)
         cv2.imwrite(str(out_dir / "pitch_chart.png"), pitch_chart(pitches))
         cv2.imwrite(str(out_dir / "hit_heatmap.png"), hit_heatmap(collect_hits(all_events, width, height)))
         cv2.imwrite(str(out_dir / "pitching_stats.png"), pitching_stats_card(summarize_pitching(pitches)))
