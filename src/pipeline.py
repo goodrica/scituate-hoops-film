@@ -18,6 +18,9 @@ import cv2
 import numpy as np
 import yaml
 
+from .baseball_viz import (BallEye, attach_mph, collect_hits, collect_pitches,
+                           hit_heatmap, pitch_chart, pitch_flights,
+                           pitching_stats_card, summarize_pitching)
 from .court import CourtMapper
 from .detection import Detector, load_seeds, player_torso_color
 from .events import Event, EventDetector
@@ -102,12 +105,14 @@ def run(video: str, config_path: str, seeds_path: str | None, stride_override: i
 
     vw = cv2.VideoWriter(str(out_dir / "annotated.mp4"), cv2.VideoWriter_fourcc(*"mp4v"), fps, (width, height)) \
         if cfg["output"]["annotated_video"] else None
+    ball_eye = BallEye() if sport == "baseball" else None
 
     print("pass 2/2: detection + events ...")
     frame_idx = 0
     color_buffer: dict[int, list] = {}
     teams: dict[int, int] = {}
     ball_court_pts: list[tuple[float, float]] = []
+    ball_history: list[tuple[int, float, float]] = []  # baseball: (frame, cx, cy) for mph estimates
     all_events = []
     while True:
         ok, frame = cap.read()
@@ -139,13 +144,19 @@ def run(video: str, config_path: str, seeds_path: str | None, stride_override: i
             new_events = ev.update(frame_idx, d.players, d.ball, d.hoop, teams, mapper)
             ev.tick_airborne()
             all_events.extend(new_events)
+            if d.ball:
+                bx1, by1, bx2, by2 = d.ball["box"]
+                ball_history.append((frame_idx, (bx1 + bx2) / 2, (by1 + by2) / 2))
             if d.ball and mapper.H is not None:
                 x1, y1, x2, y2 = d.ball["box"]
                 c = mapper.to_court(((x1 + x2) / 2, (y1 + y2) / 2))
                 if c and mapper.on_court(c):
                     ball_court_pts.append(c)
             if vw:
-                vw.write(annotate_frame(frame, d, new_events, teams))
+                frame_out = annotate_frame(frame, d, new_events, teams)
+                if ball_eye is not None:
+                    frame_out = ball_eye.overlay(frame_out, d.ball["box"] if d.ball else None)
+                vw.write(frame_out)
             if new_events:
                 names = [f"{e.type}({team_names.get(str(e.team), f'T{e.team}')})" for e in new_events]
                 print(f"[{frame_idx}] " + ", ".join(names))
@@ -183,6 +194,12 @@ def run(video: str, config_path: str, seeds_path: str | None, stride_override: i
         cv2.imwrite(str(out_dir / "shot_chart.png"), shot_chart(stats, field=field))
     if cfg["output"]["heatmap"]:
         cv2.imwrite(str(out_dir / "heatmap.png"), heatmap(ball_court_pts, field=field))
+    if sport == "baseball":
+        pitches = attach_mph(collect_pitches(all_events, width, height),
+                             pitch_flights(ball_history), fps)
+        cv2.imwrite(str(out_dir / "pitch_chart.png"), pitch_chart(pitches))
+        cv2.imwrite(str(out_dir / "hit_heatmap.png"), hit_heatmap(collect_hits(all_events, width, height)))
+        cv2.imwrite(str(out_dir / "pitching_stats.png"), pitching_stats_card(summarize_pitching(pitches)))
     print(json.dumps(stats["teams"], indent=2))
     print(f"outputs -> {out_dir} (events: {len(all_events)})")
 

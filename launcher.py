@@ -15,7 +15,7 @@ ROOT = Path(__file__).parent
 SPORTS = {
     "basketball": ("Basketball", "READY — shots, rebounds, turnovers, heatmap, full-game chunking"),
     "soccer": ("Soccer", "ENGINE STAGED — player/referee/ball detection + pitch map; events next"),
-    "baseball": ("Baseball", "STAGED — diamond map + labels ready; engine next"),
+    "baseball": ("Baseball", "STAGED — diamond map, labels, event tags + web section ready; detection engine next"),
 }
 
 

@@ -16,7 +16,19 @@ loadManifest().then(mf => {
   rebounds, turnovers. E-BARD (Hugging Face) + ByteTrack + camera-motion-compensated seeding.
   Teams: <b>${mf.team_names["0"]}</b> vs <b>${mf.team_names["1"]}</b>.</p>
   <p><a class="btn" href="stats.html">Open Stats</a> <a class="btn" href="seeder.html">Open Web Seeder</a></p>
+  <h2>Sport sections</h2>
+  <div class="grid" id="sections"></div>
   <div class="grid" id="cards"></div></main>`;
+  const sections = document.getElementById("sections");
+  [["Basketball", "index.html", "Shots, rebounds, turnovers, heatmap (this section)"],
+   ["Soccer", "sport.html?sport=soccer", "Separate soccer section: pitch map, shots on goal, fouls"],
+   ["Baseball", "sport.html?sport=baseball", "Separate baseball section: diamond chart, pitches, hits, outs"]
+  ].forEach(([name, href, desc]) => {
+    const el = document.createElement("div");
+    el.className = "card";
+    el.innerHTML = `<h2>${name}</h2><p class="muted">${desc}</p><a class="btn" href="${href}">Open ${name}</a>`;
+    sections.appendChild(el);
+  });
   const cards = document.getElementById("cards");
   mf.clips.forEach(c => {
     const el = document.createElement("div");

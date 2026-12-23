@@ -1,5 +1,11 @@
 # Multi-Sport Development Plan
 
+Status: **all three sports are live in the master program** — `launcher.py` opens with
+Basketball / Soccer / Baseball tabs, and `seeder_app.py --sport` / `pipeline --sport`
+accept all three with per-sport configs in `configs/sports/`. The web app has a section
+per sport: basketball on the home/stats/seeder pages, soccer and baseball on
+`sport.html?sport=<sport>` (manifests built per sport by `data/build_web_manifest.py`).
+
 Goal: one program ("Basketball Film Studio" icon) that supports **Basketball**,
 **Soccer**, and **Baseball**, all working the same way: drop footage -> auto-chunk ->
 seed in the GUI -> run pipeline -> stats + shot/field chart + heatmap + event log.
@@ -33,7 +39,17 @@ src/court.py (basketball court) -> src/field.py (generic: court/field/rink drawi
 - [ ] Heatmap on the soccer pitch; pass network later
 
 ### Phase 3 — Baseball
-- [ ] Diamond diagram (90ft bases, mound) in `src/field.py`
+- [x] Diamond diagram (90ft bases, mound) in `src/field.py`
+- [x] Separate web sections per sport: `web/sport.html?sport=<sport>` + nav links + home-page section
+      cards; per-sport manifests `web/assets/<sport>/manifest.json` built from each sport's yaml
+- [x] Baseball graphics in `src/baseball_viz.py`: full diamond diagram, hit heatmap over time
+      (blue=early, red=late), estimated pitch chart (ball outside / strike down the middle /
+      swinging strike, catcher's-eye strike zone), pitching stats card, and a "ball eye"
+      tracking inset on the annotated video. Pipeline writes pitch_chart.png / hit_heatmap.png /
+      pitching_stats.png for `--sport baseball`; web baseball section shows them per clip.
+      Test: `python data/test_baseball_viz.py`
+- [x] Estimated mph per pitch: ball flight segmented into pitch flights (60.5 ft mound-to-plate
+      / flight time), mph labeled on each pitch-chart dot and avg/max mph on the stats card
 - [ ] Detection: ball, players, umpire, bases; batter/pitcher roles from seeded positions
 - [ ] Events: pitches (strikes/balls), hits, outs, errors, stolen bases
 - [ ] Scoreboard reading (PARSeq OCR on the score bug) to align with innings
