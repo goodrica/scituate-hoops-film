@@ -3,32 +3,43 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Film Studio — Stats</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components.css">
+<script>document.documentElement.dataset.theme = localStorage.getItem("theme") || "dark";</script>
 </head>
 <body>
-<main id="m"></main>
+<div id="root"></div>
 <script src="app.js"></script>
 <script>
 const params = new URLSearchParams(location.search);
+document.getElementById("root").innerHTML = appShell("stats", "Stats", "") +
+  `<h1>Stats</h1><p class="page-lede">Loading…</p><div class="grid">${skeletonCard()}${skeletonCard()}</div>` + shellClose();
+wireShell();
+
 loadManifest().then(async mf => {
   const clipId = params.get("clip");
   const clips = clipId ? mf.clips.filter(c => c.id === clipId) : mf.clips;
-  let html = navBar("stats") + `<main><h1>Stats</h1><p class="muted">Per-clip and per-game stats, shot charts, heatmaps, event logs.</p>`;
+  document.getElementById("content").innerHTML =
+    `<h1>Stats</h1><p class="page-lede">Per-clip and per-game stats, shot charts, heatmaps, event logs.</p>`;
   for (const c of clips) {
     const [stats, events] = await Promise.all([
       fetch(c.stats).then(r => r.json()), fetch(c.events).then(r => r.json()).catch(() => []),
     ]);
     const tags = stats.tags && Object.keys(stats.tags).length
-      ? `<p class="muted">Human tags: ${Object.entries(stats.tags).map(([k,v])=>`${k} x${v}`).join(", ")}</p>` : "";
-    html += `<div class="card"><h2>${c.title}</h2>
-      <div class="grid">
-        <div>${statsTable(stats, mf.team_names)}${tags}
-          <div class="events">${eventLog(events)}</div></div>
-        <div><img class="chart" src="${c.shot_chart}" alt="shot chart">
-             <img class="chart" src="${c.heatmap}" alt="heatmap" style="margin-top:10px"></div>
-      </div></div>`;
+      ? `<p class="toolbar" style="margin:12px 0">${Object.entries(stats.tags).map(([k, v]) => `<span class="badge badge-warning">${k} ×${v}</span>`).join("")}</p>` : "";
+    const card = document.createElement("div");
+    card.className = "card";
+    card.style.marginBottom = "24px";
+    card.innerHTML = `<div class="card-header"><h2>${c.title}</h2><span class="badge badge-primary">clip</span></div>
+      <div class="grid" style="grid-template-columns: 3fr 2fr;">
+        <div>${statsTable(stats, mf.team_names)}${tags}${eventLog(events)}</div>
+        <div>
+          <div class="player"><img class="chart" src="${c.shot_chart}" alt="shot chart"></div>
+          <div class="player" style="margin-top:16px"><img class="chart" src="${c.heatmap}" alt="heatmap"></div>
+        </div>
+      </div>`;
+    document.getElementById("content").appendChild(card);
   }
-  document.getElementById("m").innerHTML = html + "</main>";
 });
 </script>
 </body>

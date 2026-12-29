@@ -11,6 +11,8 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import ttk
 
+from theme import TOKENS, apply_theme
+
 ROOT = Path(__file__).parent
 SPORTS = {
     "basketball": ("Basketball", "READY — shots, rebounds, turnovers, heatmap, full-game chunking"),
@@ -24,20 +26,25 @@ def launch(sport: str):
 
 
 root = tk.Tk()
+apply_theme(root)
 root.title("Film Studio")
-root.geometry("520x360")
-ttk.Label(root, text="Film Studio — pick a sport tab", font=("Segoe UI", 14, "bold")).pack(pady=(16, 8))
+root.geometry("560x400")
+root.minsize(480, 340)
+
+ttk.Label(root, text="Film Studio", style="Title.TLabel").pack(pady=(20, 2))
+ttk.Label(root, text="Pick a sport tab", style="Muted.TLabel").pack(pady=(0, 10))
 
 nb = ttk.Notebook(root)
 nb.pack(fill=tk.BOTH, expand=True, padx=20, pady=10)
 for sport, (name, desc) in SPORTS.items():
-    tab = ttk.Frame(nb)
+    tab = ttk.Frame(nb, style="Surface.TFrame", padding=16)
     nb.add(tab, text=name)
-    ttk.Label(tab, text=name, font=("Segoe UI", 13, "bold")).pack(pady=(18, 4))
-    ttk.Label(tab, text=desc, wraplength=420).pack(pady=4)
-    ttk.Button(tab, text=f"Open {name} Seeder", command=lambda s=sport: launch(s)).pack(pady=12)
+    ttk.Label(tab, text=name, style="Heading.TLabel").pack(pady=(12, 4))
+    ttk.Label(tab, text=desc, style="Surface.Muted.TLabel", wraplength=420).pack(pady=4)
+    ttk.Button(tab, text=f"Open {name} Seeder", style="Accent.TButton",
+               command=lambda s=sport: launch(s)).pack(pady=14)
 
 ttk.Label(root, text="Tip: drop full-game footage into data/full_games first — the launcher "
                      "batch file chunks it before this screen opens.",
-         foreground="#666").pack(pady=(4, 12))
+          style="Muted.TLabel", wraplength=500).pack(pady=(4, 14))
 root.mainloop()

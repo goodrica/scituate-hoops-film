@@ -3,27 +3,41 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Film Studio — Scituate</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components.css">
+<script>document.documentElement.dataset.theme = localStorage.getItem("theme") || "dark";</script>
 </head>
 <body>
-<main id="m"></main>
+<div id="root"></div>
 <script src="app.js"></script>
 <script>
+document.getElementById("root").innerHTML = appShell("home", "Scituate Hoops Film Studio", "") +
+  `<h1>Scituate Hoops Film Studio</h1>
+   <p class="page-lede">Loading clips…</p>
+   <div class="grid">${skeletonCard()}${skeletonCard()}${skeletonCard()}</div>` + shellClose();
+wireShell();
+
 loadManifest().then(mf => {
-  document.getElementById("m").innerHTML = navBar("home") + `<main>
+  const teams = `Teams: <b>${mf.team_names["0"]}</b> vs <b>${mf.team_names["1"]}</b>.`;
+  document.getElementById("content").innerHTML = `
   <h1>Scituate Hoops Film Studio</h1>
-  <p class="muted">Auto-detected from raw video: players, ball, rims, refs &rarr; possessions, shots,
-  rebounds, turnovers. E-BARD (Hugging Face) + ByteTrack + camera-motion-compensated seeding.
-  Teams: <b>${mf.team_names["0"]}</b> vs <b>${mf.team_names["1"]}</b>.</p>
-  <p><a class="btn" href="stats.html">Open Stats</a> <a class="btn" href="seeder.html">Open Web Seeder</a></p>
-  <div class="grid" id="cards"></div></main>`;
+  <p class="page-lede">Auto-detected from raw video: players, ball, rims, refs &rarr; possessions, shots,
+  rebounds, turnovers. E-BARD (Hugging Face) + ByteTrack + camera-motion-compensated seeding. ${teams}</p>
+  <p class="toolbar" style="margin-bottom:24px">
+    <a class="btn btn-primary" href="stats.html">Open Stats</a>
+    <a class="btn btn-secondary" href="seeder.html">Open Web Seeder</a>
+  </p>
+  <div class="grid" id="cards"></div>`;
   const cards = document.getElementById("cards");
   mf.clips.forEach(c => {
     const el = document.createElement("div");
     el.className = "card";
-    el.innerHTML = `<h2>${c.title}</h2>
-      <video controls preload="metadata" src="${c.annotated_video}"></video>
-      <p class="muted">annotated video &middot; <a href="stats.html?clip=${c.id}">stats</a> &middot; <a href="seeder.html?clip=${c.id}">seed</a></p>`;
+    el.innerHTML = `<div class="card-header"><h2>${c.title}</h2><span class="badge badge-accent">annotated</span></div>
+      <div class="player"><video controls preload="metadata" src="${c.annotated_video}"></video></div>
+      <p class="toolbar" style="margin:12px 0 0">
+        <a class="btn btn-ghost btn-sm" href="stats.html?clip=${c.id}">Stats</a>
+        <a class="btn btn-ghost btn-sm" href="seeder.html?clip=${c.id}">Seed</a>
+      </p>`;
     cards.appendChild(el);
   });
 });

@@ -22,6 +22,8 @@ import numpy as np
 import yaml
 from PIL import Image, ImageTk
 
+from theme import apply_theme, style_plain_widget
+
 ROOT = Path(__file__).parent
 
 # label -> (color BGR for cv2 drawing, is_area)  (defaults; overridden by sport config)
@@ -178,7 +180,7 @@ class SeederApp:
         self._build_menu()
         top = ttk.Frame(self.root)
         top.pack(side=tk.TOP, fill=tk.X)
-        ttk.Button(top, text="Open Video...", command=self.open_video).pack(side=tk.LEFT, padx=2, pady=2)
+        ttk.Button(top, text="Open Video...", style="Accent.TButton", command=self.open_video).pack(side=tk.LEFT, padx=2, pady=2)
         ttk.Button(top, text="Open Seeds...", command=self.open_seeds).pack(side=tk.LEFT, padx=2)
         ttk.Button(top, text="Save Seeds", command=self.save_seeds).pack(side=tk.LEFT, padx=2)
         ttk.Button(top, text="Export pipeline seeds.json", command=self.export_pipeline).pack(side=tk.LEFT, padx=2)
@@ -205,7 +207,8 @@ class SeederApp:
 
         body = ttk.Frame(self.root)
         body.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
-        self.canvas = tk.Canvas(body, bg="black", width=960, height=540)
+        self.canvas = tk.Canvas(body, bg="black", width=960, height=540, highlightthickness=0)
+        style_plain_widget(self.canvas, "canvas")
         self.canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         self.canvas.bind("<Button-1>", self.on_click)
         self.canvas.bind("<B1-Motion>", self.on_drag)
@@ -244,10 +247,11 @@ class SeederApp:
             ttk.Button(tags, text=t, width=10,
                        command=lambda t=t: self.stamp_tag(t)).grid(row=i // 2, column=i % 2, padx=1, pady=1)
         ttk.Button(side, text="Export training labels (JSONL)", command=self.export_training).pack(fill=tk.X, padx=4, pady=4)
-        ttk.Button(side, text="Delete selected seed", command=self.delete_selected).pack(fill=tk.X, padx=4, pady=4)
+        ttk.Button(side, text="Delete selected seed", style="Danger.TButton", command=self.delete_selected).pack(fill=tk.X, padx=4, pady=4)
         ttk.Separator(side).pack(fill=tk.X, padx=4)
         ttk.Label(side, text="Seeds:").pack(anchor=tk.W, padx=4)
         self.listbox = tk.Listbox(side, selectmode=tk.SINGLE)
+        style_plain_widget(self.listbox, "list")
         self.listbox.pack(fill=tk.BOTH, expand=True, padx=4, pady=4)
 
     def _build_menu(self):
@@ -323,9 +327,11 @@ class SeederApp:
         report = "\n".join(lines)
 
         win = tk.Toplevel(self.root)
+        apply_theme(win)
         win.title(f"Report — {stem}")
         win.geometry("720x520")
-        txt = tk.Text(win, wrap=tk.WORD, font=("Consolas", 10))
+        txt = tk.Text(win, wrap=tk.WORD)
+        style_plain_widget(txt, "text")
         txt.insert("1.0", report)
         txt.pack(fill=tk.BOTH, expand=True, padx=8, pady=8)
 
@@ -550,7 +556,9 @@ def main():
     a = ap.parse_args()
     load_sport_config(a.sport)
     root = tk.Tk()
+    apply_theme(root)
     root.geometry("1280x720")
+    root.minsize(960, 600)
     SeederApp(root, sport=a.sport)
     root.mainloop()
 
