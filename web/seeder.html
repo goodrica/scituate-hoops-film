@@ -3,59 +3,75 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Film Studio — Web Seeder</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components.css">
+<script>document.documentElement.dataset.theme = localStorage.getItem("theme") || "dark";</script>
 <style>
-  #seedTools button { margin:2px; }
-  #tagTools button { margin:2px; }
+  #seederWrap { position: relative; line-height: 0; }
+  #seederCanvas { position: absolute; left: 0; top: 0; cursor: crosshair; }
+  #seedList .event-row { cursor: pointer; }
+  #seedList .event-row:hover { background: var(--bg-elevated); color: var(--text-primary); }
 </style>
 </head>
 <body>
-<main id="m"></main>
+<div id="root"></div>
 <script src="app.js"></script>
 <script>
 const params = new URLSearchParams(location.search);
+document.getElementById("root").innerHTML = appShell("seeder", "Web Seeder", "") +
+  `<h1>Web Seeder</h1><p class="page-lede">Loading…</p><div class="skeleton" style="height:420px"></div>` + shellClose();
+wireShell();
+
 loadManifest().then(mf => {
   const clipId = params.get("clip") || mf.clips[0].id;
   const clip = mf.clips.find(c => c.id === clipId) || mf.clips[0];
   const teamNames = mf.team_names || {};
 
-  document.getElementById("m").innerHTML = navBar("seeder") + `<main>
-  <h1>Web Seeder — ${clip.title}</h1>
-  <p class="muted">Pick a label, click the video to place it (drag for bench/ignore areas).
-  Use the slider or ,/. keys to scrub frames. Event tags stamp the current frame.
+  document.getElementById("content").innerHTML = `
+  <h1>Web Seeder</h1>
+  <p class="page-lede">Pick a label, click the video to place it (drag for bench/ignore areas).
+  Scrub with the slider or ,/. keys. Event tags stamp the current frame.
   Seeds save to this browser automatically and can be downloaded as JSON.</p>
-  <div class="grid" style="grid-template-columns: 2fr 1fr;">
-    <div>
-      <div id="seederWrap">
-        <video id="vid" controls preload="auto" src="${clip.raw_video}"></video>
-        <canvas id="seederCanvas"></canvas>
+  <div class="grid" style="grid-template-columns: 2fr 1fr; align-items:start;">
+    <div class="card">
+      <div class="card-header"><h2>${clip.title}</h2><span class="badge badge-accent">raw video</span></div>
+      <div class="player">
+        <div id="seederWrap">
+          <video id="vid" controls preload="auto" src="${clip.raw_video}"></video>
+          <canvas id="seederCanvas"></canvas>
+        </div>
+        <div class="player-bar">
+          <button class="btn btn-ghost btn-sm" id="prevF">−1f</button>
+          <input type="range" id="scrub" min="0" max="1000" value="0">
+          <button class="btn btn-ghost btn-sm" id="nextF">+1f</button>
+          <span class="badge" id="frameLabel">frame 0</span>
+        </div>
       </div>
-      <div style="margin-top:8px">
-        <input type="range" id="scrub" min="0" max="1000" value="0">
-        <span class="muted" id="frameLabel">frame 0</span>
-        <button id="prevF">-1f</button><button id="nextF">+1f</button>
+      <hr class="divider">
+      <h3>Labels</h3>
+      <div class="toolbar" id="seedTools"></div>
+      <h3 style="margin-top:16px">Event tags</h3>
+      <div class="toolbar" id="tagTools"></div>
+      <hr class="divider">
+      <div class="toolbar">
+        <button class="btn btn-primary" id="saveBtn">Save seeds (browser)</button>
+        <button class="btn btn-secondary" id="downloadBtn">Download seeds JSON</button>
+        <button class="btn btn-danger" id="clearBtn">Clear</button>
       </div>
-      <div id="seedTools" style="margin-top:8px"></div>
-      <div id="tagTools" style="margin-top:8px"></div>
-      <p style="margin-top:10px">
-        <button id="saveBtn">Save seeds (browser)</button>
-        <button id="downloadBtn">Download seeds JSON</button>
-        <button id="clearBtn">Clear</button>
-      </p>
     </div>
-    <div>
-      <h2>Seeds</h2>
-      <div id="seedList"></div>
+    <div class="card">
+      <div class="card-header"><h2>Seeds</h2><span class="badge" id="seedCount">0</span></div>
+      <div id="seedList" class="events"></div>
     </div>
-  </div></main>`;
+  </div>`;
 
   const vid = document.getElementById("vid");
   const canvas = document.getElementById("seederCanvas");
   const ctx = canvas.getContext("2d");
-  const wrap = document.getElementById("seederWrap");
   const scrub = document.getElementById("scrub");
   const frameLabel = document.getElementById("frameLabel");
   const listEl = document.getElementById("seedList");
+  const countEl = document.getElementById("seedCount");
   const toolsEl = document.getElementById("seedTools");
   const tagEl = document.getElementById("tagTools");
 
@@ -71,15 +87,16 @@ loadManifest().then(mf => {
 
   mf.labels.forEach(l => {
     const b = document.createElement("button");
+    b.className = "btn btn-secondary btn-sm" + (l === activeLabel ? " active" : "");
     b.textContent = l; b.dataset.label = l;
-    if (l === activeLabel) b.classList.add("active");
     b.onclick = () => { activeLabel = l; [...toolsEl.children].forEach(x => x.classList.toggle("active", x.dataset.label === l)); };
     toolsEl.appendChild(b);
   });
   mf.event_tags.forEach(t => {
     const b = document.createElement("button");
-    b.textContent = "tag: " + t; b.className = "tagbtn";
-    b.onclick = () => { seeds.events.push({type: t, frame: curFrame()}); render(); save(); };
+    b.className = "btn btn-ghost btn-sm";
+    b.textContent = "tag: " + t;
+    b.onclick = () => { seeds.events.push({type: t, frame: curFrame()}); render(); save(); toast("Tagged " + t, "success"); };
     tagEl.appendChild(b);
   });
 
@@ -136,23 +153,30 @@ loadManifest().then(mf => {
 
   function render() {
     listEl.innerHTML = "";
+    countEl.textContent = seeds.points.length + seeds.areas.length + seeds.events.length;
     [...seeds.points.map((p,i)=>({k:"point",i,...p})), ...seeds.areas.map((a,i)=>({k:"area",i,...a})),
      ...seeds.events.map((e,i)=>({k:"event",i,...e}))].forEach(s => {
       const d = document.createElement("div");
-      d.textContent = s.k === "point" ? `P${s.i} ${s.label} f${s.frame} @(${s.x.toFixed(0)},${s.y.toFixed(0)})`
-        : s.k === "area" ? `A${s.i} ${s.label} rect f${s.frame}` : `E${s.i} TAG ${s.type} f${s.frame}`;
+      d.className = "event-row";
+      d.innerHTML = s.k === "point"
+        ? `<span class="badge badge-primary">P${s.i}</span><span>${s.label} f${s.frame} @(${s.x.toFixed(0)},${s.y.toFixed(0)})</span>`
+        : s.k === "area"
+        ? `<span class="badge badge-accent">A${s.i}</span><span>${s.label} rect f${s.frame}</span>`
+        : `<span class="badge badge-warning">E${s.i}</span><span>${s.type} f${s.frame}</span>`;
+      d.title = "Click to delete";
       d.onclick = () => { seeds[s.k + "s"].splice(s.i, 1); render(); save(); };
       listEl.appendChild(d);
     });
   }
   function save() { localStorage.setItem("seeds_" + clip.id, JSON.stringify(seeds)); }
-  document.getElementById("saveBtn").onclick = save;
+  document.getElementById("saveBtn").onclick = () => { save(); toast("Seeds saved to browser", "success"); };
   document.getElementById("downloadBtn").onclick = () => {
     const blob = new Blob([JSON.stringify({video: clip.title, width: vid.videoWidth, height: vid.videoHeight, team_names: teamNames, ...seeds}, null, 2)], {type: "application/json"});
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob); a.download = clip.id + ".seeds.json"; a.click();
+    toast("Seeds JSON downloaded", "success");
   };
-  document.getElementById("clearBtn").onclick = () => { seeds = {points: [], areas: [], events: []}; render(); save(); };
+  document.getElementById("clearBtn").onclick = () => { seeds = {points: [], areas: [], events: []}; render(); save(); toast("Seeds cleared"); };
   render();
 });
 </script>

@@ -1,0 +1,130 @@
+/* ============================================================
+   Scituate Hoops Film Studio — Design Tokens
+   Dark theme is the default; light theme via [data-theme="light"].
+   8px spacing grid · Inter · radius 4/8 · 3 elevation levels
+   ============================================================ */
+
+:root {
+  /* ---- Font ---- */
+  --font-family: "Inter", "SF Pro Text", "Segoe UI Variable", system-ui, -apple-system, sans-serif;
+
+  /* ---- Type scale (px) ---- */
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --text-md: 16px;
+  --text-lg: 20px;
+  --text-xl: 24px;
+  --text-2xl: 32px;
+
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  --line-height-tight: 1.25;
+  --line-height-normal: 1.5;
+
+  /* ---- Spacing — 8px grid ---- */
+  --space-0: 0;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* ---- Radius ---- */
+  --radius-control: 4px;
+  --radius-card: 8px;
+  --radius-pill: 999px;
+
+  /* ---- Elevation (max 3 levels) ---- */
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-2: 0 4px 12px rgba(0, 0, 0, 0.4);
+  --shadow-3: 0 12px 32px rgba(0, 0, 0, 0.5);
+
+  /* ---- Motion ---- */
+  --duration-fast: 150ms;
+  --duration-normal: 200ms;
+  --easing-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* ---- App shell ---- */
+  --sidebar-width: 240px;
+  --sidebar-width-collapsed: 64px;
+  --topbar-height: 56px;
+
+  /* ---- Dark theme (default) ---- */
+  --bg-app: #0f1115;
+  --bg-surface: #161a20;
+  --bg-elevated: #1c212b;
+  --bg-sunken: #0b0d11;
+
+  --border-subtle: #262b36;
+  --border-strong: #313949;
+
+  --text-primary: #e8eaf0;
+  --text-secondary: #9aa3b2;
+  --text-on-accent: #ffffff;
+
+  --primary: #4f8cff;
+  --primary-hover: #6ba0ff;
+  --primary-active: #3d78e8;
+  --primary-subtle: rgba(79, 140, 255, 0.14);
+
+  --accent: #ff8c1a;
+  --accent-subtle: rgba(255, 140, 26, 0.14);
+
+  --success: #22c55e;
+  --success-subtle: rgba(34, 197, 94, 0.14);
+  --warning: #f59e0b;
+  --warning-subtle: rgba(245, 158, 11, 0.14);
+  --danger: #ef4444;
+  --danger-subtle: rgba(239, 68, 68, 0.14);
+
+  --focus-ring: 0 0 0 2px var(--bg-app), 0 0 0 4px var(--primary);
+
+  --chart-grid: #232833;
+  --chart-axis: #3a4150;
+}
+
+[data-theme="light"] {
+  --bg-app: #f5f6f8;
+  --bg-surface: #ffffff;
+  --bg-elevated: #ffffff;
+  --bg-sunken: #eceef2;
+
+  --border-subtle: #e2e5ea;
+  --border-strong: #c9ced8;
+
+  --text-primary: #16181d;
+  --text-secondary: #5b6472;
+  --text-on-accent: #ffffff;
+
+  --primary: #3d78e8;
+  --primary-hover: #2f66d4;
+  --primary-active: #5b8def;
+  --primary-subtle: rgba(61, 120, 232, 0.1);
+
+  --accent: #e07400;
+  --accent-subtle: rgba(224, 116, 0, 0.1);
+
+  --success: #16a34a;
+  --success-subtle: rgba(22, 163, 74, 0.1);
+  --warning: #d97706;
+  --warning-subtle: rgba(217, 119, 6, 0.12);
+  --danger: #dc2626;
+  --danger-subtle: rgba(220, 38, 38, 0.1);
+
+  --shadow-1: 0 1px 2px rgba(16, 24, 40, 0.06);
+  --shadow-2: 0 4px 12px rgba(16, 24, 40, 0.1);
+  --shadow-3: 0 12px 32px rgba(16, 24, 40, 0.16);
+
+  --focus-ring: 0 0 0 2px var(--bg-surface), 0 0 0 4px var(--primary);
+
+  --chart-grid: #e8eaef;
+  --chart-axis: #c3c9d4;
+}
