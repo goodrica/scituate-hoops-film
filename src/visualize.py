@@ -44,20 +44,29 @@ def shot_chart(stats: dict, field: dict | None = None, px_per_unit: float = 12.0
             continue
         x, y = sh["court_xy"]
         pt = (int(x * scale), int(y * scale))
-        if sh["result"] == "make":
+        r = sh["result"]
+        if r in ("make", "goal"):
             cv2.circle(img, pt, 10, (0, 160, 0), 3)
             cv2.circle(img, pt, 4, (0, 200, 0), -1)
-        elif sh["result"] == "miss":
+        elif r == "on_target":
+            cv2.circle(img, pt, 9, (220, 160, 0), 3)
+        elif r in ("miss", "off_target"):
             cv2.line(img, (pt[0] - 8, pt[1] - 8), (pt[0] + 8, pt[1] + 8), (0, 0, 220), 3)
             cv2.line(img, (pt[0] - 8, pt[1] + 8), (pt[0] + 8, pt[1] - 8), (0, 0, 220), 3)
+        elif r == "blocked":
+            cv2.line(img, (pt[0] - 8, pt[1] - 8), (pt[0] + 8, pt[1] + 8), (255, 0, 255), 3)
+            cv2.line(img, (pt[0] - 8, pt[1] + 8), (pt[0] + 8, pt[1] - 8), (255, 0, 255), 3)
         else:  # attempt with unresolved outcome
             cv2.circle(img, pt, 8, (60, 60, 60), 2)
     # legend
     lx, ly = 10, 14
-    cv2.circle(img, (lx + 6, ly), 6, (0, 160, 0), 2); cv2.putText(img, "make", (lx + 18, ly + 4), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (30,30,30), 1)
-    cv2.line(img, (lx + 66, ly - 5), (lx + 76, ly + 5), (0, 0, 220), 2); cv2.line(img, (lx + 66, ly + 5), (lx + 76, ly - 5), (0, 0, 220), 2)
-    cv2.putText(img, "miss", (lx + 82, ly + 4), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (30,30,30), 1)
-    cv2.circle(img, (lx + 126, ly), 6, (60, 60, 60), 2); cv2.putText(img, "attempt", (lx + 138, ly + 4), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (30,30,30), 1)
+    cv2.circle(img, (lx + 6, ly), 6, (0, 160, 0), 2); cv2.putText(img, "make/goal", (lx + 18, ly + 4), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (30,30,30), 1)
+    cv2.line(img, (lx + 82, ly - 5), (lx + 92, ly + 5), (0, 0, 220), 2); cv2.line(img, (lx + 82, ly + 5), (lx + 92, ly - 5), (0, 0, 220), 2)
+    cv2.putText(img, "miss", (lx + 98, ly + 4), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (30,30,30), 1)
+    cv2.circle(img, (lx + 136, ly), 6, (220, 160, 0), 2); cv2.putText(img, "on target", (lx + 148, ly + 4), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (30,30,30), 1)
+    cv2.circle(img, (lx + 216, ly), 6, (60, 60, 60), 2); cv2.putText(img, "attempt", (lx + 228, ly + 4), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (30,30,30), 1)
+    cv2.line(img, (lx + 286, ly - 5), (lx + 296, ly + 5), (255, 0, 255), 2); cv2.line(img, (lx + 286, ly + 5), (lx + 296, ly - 5), (255, 0, 255), 2)
+    cv2.putText(img, "block", (lx + 302, ly + 4), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (30,30,30), 1)
     return img
 
 

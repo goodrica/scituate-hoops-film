@@ -46,7 +46,7 @@ def load_seeds(path: str | Path | None) -> dict:
             lbl = pt.get("label")
             if lbl == "ball":
                 flat["ball"] = [x - 15, y - 15, x + 15, y + 15]
-            elif lbl == "rim":
+            elif lbl in ("rim", "goal"):
                 flat.setdefault("hoop", [x - 25, y - 25, x + 25, y + 25])
             elif lbl == "our_player":
                 flat["team_player"] = [x - 20, y - 40, x + 20, y + 40]

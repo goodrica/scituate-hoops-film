@@ -8,6 +8,62 @@ import numpy as np
 
 from .court import draw_court
 
+# Canonical soccer pitch landmarks (meters, origin top-left, x along length 0..105,
+# y along width 0..68). Keys match the seed labels in configs/sports/soccer.yaml.
+PITCH_LANDMARKS: dict[str, tuple[float, float]] = {
+    "corner_tl": (0.0, 0.0),
+    "corner_tr": (105.0, 0.0),
+    "corner_bl": (0.0, 68.0),
+    "corner_br": (105.0, 68.0),
+    "half_tl": (52.5, 0.0),
+    "half_tr": (52.5, 68.0),
+    "center": (52.5, 34.0),
+    "box_tl": (16.5, 13.84),
+    "box_tr": (16.5, 54.16),
+    "box_bl": (88.5, 13.84),
+    "box_br": (88.5, 54.16),
+    "penalty_spot_left": (11.0, 34.0),
+    "penalty_spot_right": (94.0, 34.0),
+}
+
+
+class FieldMapper:
+    """Maps image pixels to pitch meters via homography from seeded calibration points."""
+
+    def __init__(self, length_m: float = 105.0, width_m: float = 68.0):
+        self.length_m = length_m
+        self.width_m = width_m
+        self.H: np.ndarray | None = None  # image -> pitch
+
+    def calibrate(self, calibration: dict[str, list[float]]):
+        """calibration: {landmark_id: [x_px, y_px], ...} with >= 4 points."""
+        src, dst = [], []
+        for lid, px in calibration.items():
+            if lid in PITCH_LANDMARKS:
+                src.append(px)
+                dst.append(PITCH_LANDMARKS[lid])
+        if len(src) < 4:
+            raise ValueError("Need at least 4 pitch calibration points")
+        src = np.array(src, dtype=np.float32)
+        dst = np.array(dst, dtype=np.float32)
+        H, _ = cv2.findHomography(src, dst, cv2.RANSAC, 5.0)
+        if H is None:
+            raise ValueError("Homography estimation failed")
+        self.H = H
+
+    def to_court(self, point_px: tuple[float, float]) -> tuple[float, float] | None:
+        if self.H is None:
+            return None
+        p = np.array([point_px[0], point_px[1], 1.0], dtype=np.float64)
+        out = self.H @ p
+        if out[2] == 0:
+            return None
+        return float(out[0] / out[2]), float(out[1] / out[2])
+
+    def on_court(self, court_pt: tuple[float, float], margin: float = 2.0) -> bool:
+        x, y = court_pt
+        return -margin <= x <= self.length_m + margin and -margin <= y <= self.width_m + margin
+
 
 def draw_pitch(length_m: float = 105.0, width_m: float = 68.0, px_per_m: float = 10.0) -> np.ndarray:
     """Top-down soccer pitch (BGR). FIFA standard 105x68 m."""
