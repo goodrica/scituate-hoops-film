@@ -29,8 +29,11 @@ src/court.py (basketball court) -> src/field.py (generic: court/field/rink drawi
 - [x] Tabbed launcher (Basketball/Soccer/Baseball) — basketball path untouched (regression-tested)
 - [x] `pipeline --sport soccer` reads `configs/sports/soccer.yaml`
 - [ ] Verify on real broadcast soccer footage; tune conf/imgsz
-- [ ] Events: shots on goal, goals, fouls, offsides (later), possession by third
-- [ ] Heatmap on the soccer pitch; pass network later
+- [x] Events: auto shots (goal / on_target / off_target) with xG, passes, duels (tackle/interception),
+      possession % + possession by third (`src/soccer_events.py`, `compute_soccer_stats` in `src/stats.py`);
+      fouls/cards/offsides/corners stay human tags from the sport config
+- [x] Heatmap + shot chart on the soccer pitch (`FieldMapper`/`PITCH_LANDMARKS` in `src/field.py`,
+      soccer results in `shot_chart`); pass network later
 
 ### Phase 3 — Baseball
 - [ ] Diamond diagram (90ft bases, mound) in `src/field.py`

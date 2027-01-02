@@ -23,6 +23,7 @@ class Event:
     court_xy: tuple[float, float] | None = None
     px: tuple[float, float] | None = None  # raw release point in frame pixels
     detail: str = ""
+    xg: float | None = None  # expected goals of a shot (soccer), if court-mapped
 
 
 @dataclass

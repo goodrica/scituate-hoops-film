@@ -21,8 +21,10 @@ import yaml
 from .court import CourtMapper
 from .detection import Detector, load_seeds, player_torso_color
 from .events import Event, EventDetector
+from .field import FieldMapper
 from .motion import CameraMotion
-from .stats import compute_stats, write_outputs
+from .soccer_events import SoccerEventDetector
+from .stats import compute_stats, compute_soccer_stats, write_outputs, write_soccer_outputs
 from .teams import classify_teams
 from .visualize import annotate_frame, heatmap, shot_chart
 
@@ -60,7 +62,12 @@ def run(video: str, config_path: str, seeds_path: str | None, stride_override: i
     print(f"  motion locked on {motion.locked}/{motion.frames} frames")
 
     # --- court calibration: normalize court seeds (any frame) to frame 0 ---
-    mapper = CourtMapper(cfg["court"]["width_ft"], cfg["court"]["height_ft"])
+    field = cfg.get("field", {"type": "court", "width_ft": cfg["court"]["width_ft"],
+                               "height_ft": cfg["court"]["height_ft"]})
+    if sport == "soccer":
+        mapper = FieldMapper(field.get("length_m", 105.0), field.get("width_m", 68.0))
+    else:
+        mapper = CourtMapper(cfg["court"]["width_ft"], cfg["court"]["height_ft"])
     calib = seeds.get("calibration", {})
     if isinstance(next(iter(calib.values()), None), dict):
         cal_pts = {k: v["xy"] for k, v in calib.items()}
@@ -79,7 +86,8 @@ def run(video: str, config_path: str, seeds_path: str | None, stride_override: i
 
     # --- seed collections with their source frames ---
     ignore_seeds = [(a["rect"], a.get("frame", 0)) for a in seeds.get("areas", []) if a.get("label") == "ignore"]
-    rim_seeds = [((p["x"], p["y"]), p.get("frame", 0)) for p in seeds.get("points", []) if p.get("label") == "rim"]
+    rim_seeds = [((p["x"], p["y"]), p.get("frame", 0)) for p in seeds.get("points", [])
+                 if p.get("label") in ("rim", "goal")]
     team_seed = next((((p["x"], p["y"]), p.get("frame", 0)) for p in seeds.get("points", [])
                       if p.get("label") == "our_player"), None)
     ball_seed = next((p for p in seeds.get("points", []) if p.get("label") == "ball"), None)
@@ -90,8 +98,13 @@ def run(video: str, config_path: str, seeds_path: str | None, stride_override: i
 
     det = Detector(cfg["model"]["weights"], cfg["model"]["conf_threshold"], cfg["model"]["imgsz"],
                    ball_weights=cfg["model"].get("ball_weights"), class_ids=cfg["model"].get("class_ids"))
-    ev = EventDetector(cfg["possession"]["hold_distance_px"], cfg["possession"]["loose_buffer"],
-                       cfg["events"]["shot_distance_px"], cfg["events"]["min_release_speed"])
+    if sport == "soccer":
+        ev = SoccerEventDetector(cfg["possession"]["hold_distance_px"], cfg["possession"]["loose_buffer"],
+                                 cfg["events"]["shot_distance_px"], cfg["events"]["min_release_speed"],
+                                 length_m=field.get("length_m", 105.0), width_m=field.get("width_m", 68.0))
+    else:
+        ev = EventDetector(cfg["possession"]["hold_distance_px"], cfg["possession"]["loose_buffer"],
+                           cfg["events"]["shot_distance_px"], cfg["events"]["min_release_speed"])
 
     cap = cv2.VideoCapture(video)
     fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
@@ -108,6 +121,7 @@ def run(video: str, config_path: str, seeds_path: str | None, stride_override: i
     color_buffer: dict[int, list] = {}
     teams: dict[int, int] = {}
     ball_court_pts: list[tuple[float, float]] = []
+    player_tracks: dict[int, list] = {}
     all_events = []
     while True:
         ok, frame = cap.read()
@@ -144,6 +158,12 @@ def run(video: str, config_path: str, seeds_path: str | None, stride_override: i
                 c = mapper.to_court(((x1 + x2) / 2, (y1 + y2) / 2))
                 if c and mapper.on_court(c):
                     ball_court_pts.append(c)
+            if mapper.H is not None:
+                for p in d.players:
+                    x1, y1, x2, y2 = p["box"]
+                    c = mapper.to_court(((x1 + x2) / 2, (y1 + y2) / 2))
+                    if c and mapper.on_court(c):
+                        player_tracks.setdefault(p["track_id"], []).append((frame_idx, c[0], c[1]))
             if vw:
                 vw.write(annotate_frame(frame, d, new_events, teams))
             if new_events:
@@ -161,24 +181,36 @@ def run(video: str, config_path: str, seeds_path: str | None, stride_override: i
                                 team=tag.get("team"), detail="human",
                                 px=None))
     ev.finalize()
-    stats = compute_stats(all_events, cfg["court"]["three_pt_radius_ft"],
-                          possessions=ev.possessions)
+    if sport == "soccer":
+        stats = compute_soccer_stats(all_events, possessions=ev.possessions,
+                                     player_tracks=player_tracks, teams=teams, fps=fps,
+                                     length_m=field.get("length_m", 105.0))
+    else:
+        stats = compute_stats(all_events, cfg["court"]["three_pt_radius_ft"],
+                              possessions=ev.possessions)
     stats["video"] = video
     # approximate court position for shots when the court isn't calibrated:
     # map the release pixel proportionally onto the court (marked as approx)
+    dim_x = field.get("length_m", cfg["court"]["width_ft"])
+    dim_y = field.get("width_m", cfg["court"]["height_ft"])
     for sh in stats["shots"]:
         if not sh.get("court_xy") and sh.get("px"):
             fx, fy = sh["px"]
-            sh["court_xy"] = (fx / width * cfg["court"]["width_ft"],
-                             fy / height * cfg["court"]["height_ft"])
+            sh["court_xy"] = (fx / width * dim_x, fy / height * dim_y)
             sh["approx"] = True
     if team_names:
         stats["teams"] = {team_names.get(str(t), str(t)): s for t, s in stats["teams"].items()}
         for sh in stats["shots"]:
             if sh.get("team") is not None:
                 sh["team"] = team_names.get(str(sh["team"]), sh["team"])
-    write_outputs(stats, all_events, out_dir)
-    field = cfg.get("field", {"type": "court", "width_ft": cfg["court"]["width_ft"], "height_ft": cfg["court"]["height_ft"]})
+        if "players" in stats:
+            for p in stats["players"].values():
+                if p.get("team") is not None:
+                    p["team"] = team_names.get(str(p["team"]), p["team"])
+    if sport == "soccer":
+        write_soccer_outputs(stats, all_events, out_dir)
+    else:
+        write_outputs(stats, all_events, out_dir)
     if cfg["output"]["shot_chart"]:
         cv2.imwrite(str(out_dir / "shot_chart.png"), shot_chart(stats, field=field))
     if cfg["output"]["heatmap"]:
