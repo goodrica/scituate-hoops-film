@@ -12,11 +12,13 @@ TURNOVER_TAGS = {"steal", "traveling", "double_dribble"}
 
 def compute_stats(events: list, three_pt_radius_ft: float = 23.75,
                   hoop_court_xy: tuple[float, float] = (5.25, 25.0),
-                  possessions: list | None = None) -> dict:
-    teams = sorted({e.team for e in events if e.team is not None})
+                  possessions: list | None = None, player_tracks: dict | None = None,
+                  teams: dict | None = None, fps: float = 30.0) -> dict:
+    teams_map = teams or {}
+    team_ids = sorted({e.team for e in events if e.team is not None})
     stats = {t: {"FGM": 0, "FGA": 0, "3PM": 0, "3PA": 0, "off_rebounds": 0, "def_rebounds": 0,
-                 "turnovers": 0, "steals": 0, "possessions": 0, "empty_possessions": 0}
-             for t in teams}
+                 "turnovers": 0, "steals": 0, "blocks": 0, "possessions": 0, "empty_possessions": 0}
+             for t in team_ids}
     tags: dict[str, int] = {}
     for e in events:
         if getattr(e, "detail", "") == "human":
@@ -69,12 +71,30 @@ def compute_stats(events: list, three_pt_radius_ft: float = 23.75,
             s["turnovers"] += 1
         elif e.type == "steal":
             s["steals"] += 1
+        elif e.type == "block":
+            s["blocks"] += 1
+            if shots:
+                shots[-1]["result"] = "blocked"
     for t in stats:
         s = stats[t]
         s["FG%"] = round(s["FGM"] / s["FGA"], 3) if s["FGA"] else None
         s["3P%"] = round(s["3PM"] / s["3PA"], 3) if s["3PA"] else None
         s["rebounds"] = s["off_rebounds"] + s["def_rebounds"]
-    return {"teams": stats, "shots": shots, "tags": tags}
+    players = {}
+    if player_tracks:
+        for tid, pts in player_tracks.items():
+            if len(pts) < 2:
+                continue
+            dist = 0.0
+            top = 0.0
+            for (f0, x0, y0), (f1, x1, y1) in zip(pts, pts[1:]):
+                dt = max(1e-6, (f1 - f0) / fps)
+                d = ((x1 - x0) ** 2 + (y1 - y0) ** 2) ** 0.5
+                dist += d
+                top = max(top, d / dt)
+            players[tid] = {"team": teams_map.get(tid), "distance_ft": round(dist, 1),
+                            "top_speed_ft_s": round(top, 2)}
+    return {"teams": stats, "shots": shots, "players": players, "tags": tags}
 
 
 def compute_soccer_stats(events: list, possessions: list | None = None,
@@ -211,11 +231,17 @@ def write_outputs(stats: dict, events: list, out_dir: str | Path):
     with open(out / "team_stats.csv", "w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["team", "FGM", "FGA", "FG%", "3PM", "3PA", "3P%", "off_reb", "def_reb",
-                    "rebounds", "turnovers", "steals", "possessions", "empty_possessions"])
+                    "rebounds", "turnovers", "steals", "blocks", "possessions", "empty_possessions"])
         for t, s in stats["teams"].items():
             w.writerow([t, s["FGM"], s["FGA"], s["FG%"], s["3PM"], s["3PA"], s["3P%"],
                         s["off_rebounds"], s["def_rebounds"], s["rebounds"], s["turnovers"], s["steals"],
-                        s["possessions"], s["empty_possessions"]])
+                        s["blocks"], s["possessions"], s["empty_possessions"]])
+    if stats.get("players"):
+        with open(out / "players.csv", "w", newline="") as f:
+            w = csv.writer(f)
+            w.writerow(["player", "team", "distance_ft", "top_speed_ft_s"])
+            for tid, p in stats["players"].items():
+                w.writerow([tid, p["team"], p["distance_ft"], p["top_speed_ft_s"]])
     with open(out / "tags.json", "w") as f:
         json.dump(stats.get("tags", {}), f, indent=2)
     # CSV: shot list

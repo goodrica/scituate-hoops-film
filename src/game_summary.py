@@ -51,7 +51,7 @@ def merge_game(chunks_dir: str, out_dir: str, sport: str = "basketball"):
                         m[k] = m.get(k, 0) + v
             else:
                 m = merged_teams.setdefault(t, {"FGM": 0, "FGA": 0, "3PM": 0, "3PA": 0, "off_rebounds": 0,
-                                                "def_rebounds": 0, "turnovers": 0, "steals": 0,
+                                                "def_rebounds": 0, "turnovers": 0, "steals": 0, "blocks": 0,
                                                 "possessions": 0, "empty_possessions": 0})
                 for k in m:
                     m[k] += s.get(k, 0)
